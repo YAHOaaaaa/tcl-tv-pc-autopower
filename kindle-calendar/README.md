@@ -105,6 +105,14 @@ PC の IP アドレスが変わると Kindle のアドレスも変わります�
 - **インストールしたのにサーバーが動かない（タスクの結果が `0x80070002`）** … `install.ps1` は Windows の「ターミナル（管理者）」から実行してください。Microsoft Store 版アプリの中のターミナルから実行すると、`%LOCALAPPDATA%` への書き込みがそのアプリ専用の場所に振り替えられ、タスクがプログラムを見つけられません
 - **「Port 8760 is already used by another program」と出る** … 別のソフトが同じポートを使っています。`.\install.ps1 -Port 8770` のように別のポートを指定してください
 
+## ダッシュボード（/dash）
+
+`http://<PC の IP>:8760/dash` は、Kindle の体験版ブラウザ向けの卓上ダッシュボードです。大きな時計と日付（祝日）、今日と明日の予定、Kindle の電池残量（下の「Kindle リモート」を入れている場合）を表示し、下のボタンからカレンダー（`/`）などのページを開けます。
+
+- 時刻はこの PC の時計で描きます（Kindle 本体の時計は使いません）。表示は 1 分ごとに黒くならずに差し替わり、予定が変わったときだけ黒く点滅して全面を書き換えます。
+- 画像は Paperwhite 1 のブラウザの表示領域（758×897）に合わせてあります。
+- ボタンは `kindlecal/dashboard.py` の `TILES` に足せます。
+
 ## Kindle リモート（任意・脱獄した Kindle のみ）
 
 Kindle の画面を PC から見て、クリックでタップできます。Kindle Paperwhite 1（FW 5.6.1.1、NiLuJe の K5 JailBreak + Hotfix）で確かめています。脱獄の手順はこのリポジトリでは扱いません（[KindleModding](https://kindlemodding.org/) を参照）。
@@ -136,6 +144,7 @@ Kindle の画面を PC から見て、クリックでタップできます。Kin
 
 - この PC からは Kindle で root 権限のコマンドを実行できます。操作の受け付け（`/kr/do` など）はこの PC からだけで、Kindle が使う受け口（`/kr/poll` など）は同じネットワークから届きます。
 - エージェントは Kindle がスリープしないようにします（`~ds` と同じ）。USB で給電しておいてください。
+- 起動するたびに、ブラウザでダッシュボード（`/dash`）を 1 回開きます。止めるときは Kindle の `/var/local/kremote/config` に `KR_OPEN_DASH=0` を足します。
 - やめるとき：`action=sh` で `mntroot rw; rm -f /etc/upstart/kremote.conf; mntroot ro; rm -rf /var/local/kremote` を実行し、Kindle を再起動します。
 
 ## 手動で動かす（インストーラーを使わない場合）

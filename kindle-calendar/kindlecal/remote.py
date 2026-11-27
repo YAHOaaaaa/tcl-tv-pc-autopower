@@ -323,7 +323,8 @@ def handle(handler, method: str, path: str, query: str) -> bool:
     if method == "GET" and path == "/kr/poll":
         with rem.lock:
             rem.agent = {"seen": time.time(), "ip": handler.client_address[0], "id": q.get("agent", ""),
-                         "v": q.get("v", ""), "get": q.get("get", ""), "post": q.get("post", "")}
+                         "v": q.get("v", ""), "get": q.get("get", ""), "post": q.get("post", ""),
+                         "batt": q.get("batt", "") if q.get("batt", "").isdigit() else ""}
         lines = rem.take(float(q.get("wait", POLL_WAIT)))
         with rem.lock:
             rem.agent["seen"] = time.time()

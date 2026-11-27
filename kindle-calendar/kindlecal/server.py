@@ -14,6 +14,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import dashboard
 from . import events as ev
 from . import remote
 from .render import Fonts, Status, render
@@ -74,6 +75,7 @@ class App:
         self.content_hash = ""
         self.last_attempt: dt.datetime | None = None
         self.remote = remote.Remote(data_dir)
+        self._dash = None
         self._load_cache()
 
     # --- config -------------------------------------------------------------
@@ -159,7 +161,8 @@ class App:
             self._fetch_all(now)
         self.render(now)
 
-    def render(self, now: dt.datetime) -> None:
+    def current_events(self, now: dt.datetime):
+        """(events of this month and the next two days or None, configured, data time, error)."""
         with self.lock:
             urls = self.urls
             feeds = [self.feeds[u] for u in urls if u in self.feeds]
@@ -171,7 +174,27 @@ class App:
             end = max((first + dt.timedelta(days=32)).replace(day=1), today + dt.timedelta(days=2))
             events = ev.expand([f[1] for f in feeds], first, end)
         data_time = min(f[2] for f in feeds) if feeds else None
-        status = Status(configured=bool(urls), data_time=data_time, error=error,
+        return events, bool(urls), data_time, error
+
+    def dash(self) -> tuple[str, str, bytes]:
+        """Dashboard (version, content hash, PNG), redrawn once a minute or when the data changes."""
+        now = dt.datetime.now(ev.JST)
+        batt = str(self.remote.agent.get("batt") or "") or None
+        key = (now.strftime("%Y%m%d%H%M"), self.version, batt)
+        with self.lock:
+            cached = self._dash
+        if cached and cached[0] == key:
+            return cached[1:]
+        events, configured, data_time, error = self.current_events(now)
+        png, content_hash = dashboard.render_dashboard(now, events, configured, data_time, error, batt, self.fonts)
+        version = f"{key[0]}{abs(hash(key)) % 10000:04d}"
+        with self.lock:
+            self._dash = (key, version, content_hash, png)
+        return version, content_hash, png
+
+    def render(self, now: dt.datetime) -> None:
+        events, configured, data_time, error = self.current_events(now)
+        status = Status(configured=configured, data_time=data_time, error=error,
                         setup_url=f"http://localhost:{self.port}/setup")
         img, content_hash = render(now, events, status, self.fonts)
         buf = io.BytesIO()
@@ -405,6 +428,16 @@ class Handler(BaseHTTPRequestHandler):
             with app.lock:
                 body = f"{app.version} {app.content_hash}"
             self._send(200, body.encode(), "text/plain; charset=utf-8")
+        elif path in ("/dash", "/dash/"):
+            version, content_hash, _ = app.dash()
+            self._send(200, dashboard.page_html(version, content_hash).encode("utf-8"), "text/html; charset=utf-8")
+        elif path == "/dash.png":
+            version, _, png = app.dash()
+            versioned = urllib.parse.parse_qs(query).get("v", [""])[0] == version
+            self._send(200, png, "image/png", "max-age=86400" if versioned else "no-store")
+        elif path == "/dash/version":
+            version, content_hash, _ = app.dash()
+            self._send(200, f"{version} {content_hash}".encode(), "text/plain; charset=utf-8")
         elif path == "/setup":
             if not self._is_local():
                 self._send(403, "この PC からだけ開けます。".encode(), "text/plain; charset=utf-8")

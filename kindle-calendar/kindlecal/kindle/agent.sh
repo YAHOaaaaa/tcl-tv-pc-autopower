@@ -6,7 +6,7 @@
 #   <id> sh                   fetch a shell script, run it, upload its output
 #   <id> rec [seconds]        record all input devices until shortly after the first event
 #   <id> update               fetch a new version of this script and restart it
-AGENT_VER=4
+AGENT_VER=6
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -147,14 +147,28 @@ update() {
 	reply "$1"
 }
 
+# Once per boot, after the first successful poll, show the dashboard (KR_OPEN_DASH=0 turns it off).
+open_dash() {
+	[ "${KR_OPEN_DASH:-1}" = 1 ] || return 0
+	[ -f "$TMP/dash_opened" ] && return 0
+	: > "$TMP/dash_opened"
+	# A running browser ignores a new "view": go Home first (the browser unloads when paused).
+	lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
+	sleep 3
+	lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=$KR_URL/dash" 2>/dev/null
+	log "opened $KR_URL/dash"
+}
+
 log "start v$AGENT_VER url=$KR_URL"
 # Keep the device awake (like ~ds) so it stays reachable over Wi-Fi.
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 FAIL=0
 while :; do
 	[ "$POSTM" = none ] && pick_post
-	if get "$KR_URL/kr/poll?agent=$ID&v=$AGENT_VER&get=$GETM&post=$POSTM" "$TMP/cmds" 40; then
+	BATT=$(lipc-get-prop com.lab126.powerd battLevel 2>/dev/null)
+	if get "$KR_URL/kr/poll?agent=$ID&v=$AGENT_VER&get=$GETM&post=$POSTM&batt=$BATT" "$TMP/cmds" 40; then
 		FAIL=0
+		open_dash
 		while read -r cid cmd a1 a2; do
 			case "$cmd" in
 				shot) shot "$cid" "$a1" ;;
