@@ -6,7 +6,9 @@
 #   <id> sh                   fetch a shell script, run it, upload its output
 #   <id> rec [seconds]        record all input devices until shortly after the first event
 #   <id> update               fetch a new version of this script and restart it
-AGENT_VER=6
+#   <id> home [minutes]       open the Kindle's own Home (library) and let it stay for a while
+# While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off).
+AGENT_VER=8
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -159,7 +161,39 @@ open_dash() {
 	log "opened $KR_URL/dash"
 }
 
+# Home button -> dashboard: whenever the Kindle's Home (library) comes to the front, open the
+# dashboard instead, unless "home" allowed the library until the time in $TMP/allow_home, or the
+# PC has not answered for 90 s (then the dashboard could not load, so the library stays usable).
+home_watch() {
+	while :; do
+		if [ "$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)" = com.lab126.booklet.home ]; then
+			now=$(date +%s)
+			until=$(cat "$TMP/allow_home" 2>/dev/null)
+			ok=$(cat "$TMP/last_ok" 2>/dev/null)
+			if { [ -z "$until" ] || [ "$now" -ge "$until" ]; } && [ -n "$ok" ] && [ $((now - ok)) -lt 90 ] 2>/dev/null; then
+				. "$DIR/config"
+				lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=${KR_URL:-${KR_URLS%% *}}/dash" 2>/dev/null
+				sleep 4
+			fi
+		fi
+		sleep 1
+	done
+}
+
+allow_home() {
+	echo $(($(date +%s) + ${2:-10} * 60)) > "$TMP/allow_home"
+	lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
+	echo "home allowed for ${2:-10} min" > "$TMP/out"
+	reply "$1"
+}
+
 log "start v$AGENT_VER url=$KR_URL"
+# One watcher only, also across "update" restarts.
+[ -f "$TMP/watch.pid" ] && kill "$(cat "$TMP/watch.pid")" 2>/dev/null
+if [ "${KR_HOME_DASH:-1}" = 1 ]; then
+	home_watch &
+	echo $! > "$TMP/watch.pid"
+fi
 # Keep the device awake (like ~ds) so it stays reachable over Wi-Fi.
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 FAIL=0
@@ -168,6 +202,7 @@ while :; do
 	BATT=$(lipc-get-prop com.lab126.powerd battLevel 2>/dev/null)
 	if get "$KR_URL/kr/poll?agent=$ID&v=$AGENT_VER&get=$GETM&post=$POSTM&batt=$BATT" "$TMP/cmds" 40; then
 		FAIL=0
+		date +%s > "$TMP/last_ok"
 		open_dash
 		while read -r cid cmd a1 a2; do
 			case "$cmd" in
@@ -176,6 +211,7 @@ while :; do
 				sh) run_sh "$cid" ;;
 				rec) rec "$cid" "$a1" ;;
 				update) update "$cid" ;;
+				home) allow_home "$cid" "$a1" ;;
 				*) [ -n "$cid" ] && log "unknown: $cid $cmd" ;;
 			esac
 		done < "$TMP/cmds"

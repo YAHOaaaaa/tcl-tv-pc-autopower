@@ -435,6 +435,15 @@ class Handler(BaseHTTPRequestHandler):
             version, _, png = app.dash()
             versioned = urllib.parse.parse_qs(query).get("v", [""])[0] == version
             self._send(200, png, "image/png", "max-age=86400" if versioned else "no-store")
+        elif path == "/dash/library":
+            seen = app.remote.agent.get("seen") or 0
+            if time.time() - seen < 90:
+                app.remote.enqueue(f"home {dashboard.LIBRARY_MINUTES}")
+                body = (f"<p>ライブラリを開いています…</p><p>これから {dashboard.LIBRARY_MINUTES} 分間は、"
+                        "ホームボタンで本の一覧（ライブラリ）が開きます。その後はまたダッシュボードに戻ります。</p>")
+            else:
+                body = "<p>Kindle リモートが PC につながっていないため、ライブラリを開けません。</p>"
+            self._send(200, (dashboard.LIBRARY_PAGE % {"body": body}).encode("utf-8"), "text/html; charset=utf-8")
         elif path == "/dash/version":
             version, content_hash, _ = app.dash()
             self._send(200, f"{version} {content_hash}".encode(), "text/plain; charset=utf-8")

@@ -22,7 +22,20 @@ CLOCK_BOX = (0, 0, W, 196)  # redrawn every minute; left out of the content hash
 FOOT_H = 40
 
 # Tiles at the bottom: (label, link). Later apps are added here.
-TILES = [("カレンダー", "/")]
+# "ライブラリ" asks the Kindle agent to open the Kindle's own Home for a while (the Home button
+# shows this dashboard otherwise).
+TILES = [("カレンダー", "/"), ("ライブラリ", "/dash/library")]
+LIBRARY_MINUTES = 10
+
+LIBRARY_PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ライブラリ</title>
+<style>body { margin: 40px 28px; font-size: 30px; line-height: 1.6; color: #000; background: #fff; }
+a { color: #000; }</style></head><body>
+%(body)s
+<p><a href="/dash">ダッシュボードに戻る</a></p>
+</body></html>
+"""
 TILE_H = 92
 
 
