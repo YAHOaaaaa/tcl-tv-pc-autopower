@@ -1,4 +1,4 @@
-"""python -m kindlecal [--port 8765] [--data DIR]
+"""python -m kindlecal [--port 8760] [--data DIR]
 
 Without --once: serve the Kindle page on all interfaces and refresh the image every 5 minutes.
 With --once OUT.png: render one image from --ics files (or the saved URLs) and exit.
@@ -26,7 +26,7 @@ def default_data_dir() -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(prog="kindlecal")
-    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--port", type=int, default=8760)
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--data", default=default_data_dir(), help="config.json, cache and log folder")
     ap.add_argument("--once", metavar="OUT_PNG", help="render one image and exit")

@@ -68,7 +68,7 @@ class Status:
     configured: bool  # at least one iCal URL is saved
     data_time: dt.datetime | None  # when the shown events were fetched
     error: str | None  # last fetch error, if the last attempt failed
-    setup_url: str = "http://localhost:8765/setup"
+    setup_url: str = "http://localhost:8760/setup"
 
 
 def _fit(text: str, font, width: float) -> str:

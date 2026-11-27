@@ -6,7 +6,7 @@
 # Run from an elevated PowerShell (the firewall rule and the startup task need it):
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1
 # Run it again after updating the files; the saved iCal URL is kept.
-param([int]$Port = 8765)
+param([int]$Port = 8760)
 $ErrorActionPreference = 'Stop'
 $TaskName = 'Kindle-Calendar'
 $RuleName = 'Kindle Calendar'
@@ -36,12 +36,17 @@ function Stop-Server {
   if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
   }
-  # The venv's pythonw.exe runs the real interpreter as a child process: stop whatever still holds the port.
-  Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | ForEach-Object {
-    $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
-    if ($p -and $p.ProcessName -like 'python*') { Stop-Process -Id $p.Id -Force }
-  }
+  # The venv's pythonw.exe runs the real interpreter as a child process (same arguments): stop both.
+  # Only "-m kindlecal" processes, so another Python server on the same port is never touched.
+  Get-CimInstance Win32_Process -Filter "Name LIKE 'python%'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -match '-m\s+kindlecal\b' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
   Start-Sleep -Seconds 1
+  $other = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($other) {
+    $name = (Get-Process -Id $other.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+    throw "Port $Port is already used by another program ($name, PID $($other.OwningProcess)). Run again with another port, for example: .\install.ps1 -Port 8770"
+  }
 }
 
 $py = Find-Python
