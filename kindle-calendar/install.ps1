@@ -32,6 +32,13 @@ function Find-Python {
   throw 'Python 3.10 or later was not found. Install it (for example: winget install -e --id Python.Python.3.12), open a new PowerShell and run this again.'
 }
 
+function Test-OwnServer {
+  try {
+    $r = Invoke-WebRequest "http://127.0.0.1:$Port/version" -UseBasicParsing -TimeoutSec 3
+    return ("$($r.Headers['Server'])" -like 'kindle-calendar/*')
+  } catch { return $false }
+}
+
 function Stop-Server {
   if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -44,8 +51,15 @@ function Stop-Server {
   Start-Sleep -Seconds 1
   $other = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($other) {
-    $name = (Get-Process -Id $other.OwningProcess -ErrorAction SilentlyContinue).ProcessName
-    throw "Port $Port is already used by another program ($name, PID $($other.OwningProcess)). Run again with another port, for example: .\install.ps1 -Port 8770"
+    # The startup task runs in another logon session, so its command line may be unreadable:
+    # our own server is recognised by its "Server: kindle-calendar/..." header instead.
+    if (Test-OwnServer) {
+      Stop-Process -Id $other.OwningProcess -Force -ErrorAction SilentlyContinue
+      Start-Sleep -Seconds 1
+    } else {
+      $name = (Get-Process -Id $other.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+      throw "Port $Port is already used by another program ($name, PID $($other.OwningProcess)). Run again with another port, for example: .\install.ps1 -Port 8770"
+    }
   }
 }
 

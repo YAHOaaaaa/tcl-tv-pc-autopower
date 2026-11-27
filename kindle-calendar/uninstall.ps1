@@ -18,6 +18,14 @@ Get-CimInstance Win32_Process -Filter "Name LIKE 'python%'" -ErrorAction Silentl
   Where-Object { $_.CommandLine -match '-m\s+kindlecal\b' } |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Start-Sleep -Seconds 1
+# If its command line could not be read, recognise the server by its "Server: kindle-calendar/..." header.
+$conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($conn) {
+  try {
+    $r = Invoke-WebRequest "http://127.0.0.1:$Port/version" -UseBasicParsing -TimeoutSec 3
+    if ("$($r.Headers['Server'])" -like 'kindle-calendar/*') { Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1 }
+  } catch {}
+}
 Get-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 Remove-Item -Recurse -Force (Join-Path $env:LOCALAPPDATA 'kindle-calendar') -ErrorAction SilentlyContinue
 'Uninstalled.'
