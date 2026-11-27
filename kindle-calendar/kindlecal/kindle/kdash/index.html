@@ -70,7 +70,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
 <div id="tiles">
 <a class="tile" id="t1" style="left:0" href="#">カレンダー</a>
 <a class="tile" id="t2" style="left:238px" href="#">本棚</a>
-<a class="tile" id="t3" style="left:476px" href="#">Kindle</a>
+<a class="tile" id="t3" style="left:476px" href="#">設定</a>
 </div>
 <div id="foot"></div>
 <div id="shelf"></div>
@@ -379,7 +379,6 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     else if (st.ok == "0") { foot.push("※ 予定の取得エラー"); }
     if (st.checked && new Date().getTime() / 1000 - st.checked > 1500) { foot.push("※ 更新が止まっています"); }
     if (st.batt) { foot.push("電池 " + st.batt + "%"); }
-    foot.push("ホーム2回で Kindle の画面");
     $("foot").innerHTML = foot.join("　・　");
     if ((changed && !force && lastHour >= 0) || (lastHour >= 0 && d.getUTCHours() != lastHour)) { flash(); }  // clears e-ink ghosting
     lastHour = d.getUTCHours();
@@ -493,8 +492,8 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   tap($("t1"), function () { view = view == "day" ? "month" : "day"; $("t1").innerHTML = view == "day" ? "カレンダー" : "予定"; render(true); });
   tap($("t2"), openShelf);
   tap($("t3"), function () {
-    $("foot").innerHTML = "Kindle の画面を開いています…";
-    send("home", function (ok) { if (!ok) { $("foot").innerHTML = "※ 開けませんでした（ホームボタンを続けて 2 回押してください）"; } });
+    $("foot").innerHTML = "設定を開いています…";
+    send("settings", function (ok) { if (!ok) { $("foot").innerHTML = "※ 設定を開けませんでした"; } });
   });
 
   render(true);

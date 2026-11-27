@@ -10,7 +10,7 @@
 #   <id> books                sync the PC's bookshelf now
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=15
+AGENT_VER=16
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -230,7 +230,7 @@ cal_loop() {
 # Commands from the dashboard page, with no PC and no network. A web page cannot run anything, but it
 # can read files: it reads an "argument" file in $KC/arg (the read changes the file's access time),
 # then reads the named pipe $KC/run. Opening the pipe wakes cmd_loop at once, which runs the arguments
-# that were just read:  home = show the Kindle's own Home,  open-<uuid> = open that book in the reader.
+# that were just read:  settings = the Kindle's settings,  open-<uuid> = open that book in the reader.
 KC=/tmp/kdash
 REF=/etc/prettyversion.txt  # an old file: a copy made with cp -p starts with an old access time
 arg_reset() { cp -p "$REF" "$1" 2>/dev/null && chmod 644 "$1"; }
@@ -238,7 +238,7 @@ cmd_setup() {
 	rm -rf "$KC"
 	mkdir -p "$KC/arg" && chmod 755 "$KC" "$KC/arg"
 	mkfifo "$KC/run" && chmod 644 "$KC/run"
-	arg_reset "$KC/arg/home"
+	arg_reset "$KC/arg/settings"
 }
 open_book() {
 	case "$1" in '' | *[!0-9a-fA-F-]*) return 0 ;; esac
@@ -249,7 +249,7 @@ open_book() {
 	lipc-set-prop com.lab126.appmgrd start "app://com.lab126.booklet.reader$enc" 2>/dev/null
 }
 cmd_loop() {
-	base=$(stat -c %X "$KC/arg/home" 2>/dev/null)
+	base=$(stat -c %X "$KC/arg/settings" 2>/dev/null)
 	while :; do
 		[ -p "$KC/run" ] || { sleep 5; continue; }
 		echo ok > "$KC/run" 2>/dev/null || { sleep 2; continue; }  # blocks until the page opens the pipe
@@ -261,9 +261,7 @@ cmd_loop() {
 			[ $((now - at)) -le 15 ] || continue  # read long ago and never sent
 			n=${f##*/}
 			case "$n" in
-				home)
-					echo $((now + 600)) > "$TMP/allow_home"
-					lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null ;;
+				settings) lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.settings 2>/dev/null ;;
 				open-*) open_book "${n#open-}" ;;
 			esac
 		done
@@ -295,15 +293,19 @@ gen_books() {
 	mv -f "$KD/.books.$1.tmp" "$KD/books.txt"
 }
 
-# Home button -> dashboard: whenever the Kindle's Home (library) comes to the front, open the
-# dashboard instead, unless "home" allowed the Kindle's Home ($TMP/allow_home holds until when), or
-# the PC has not answered for 90 s (then the dashboard could not load, so the library stays usable).
-# The allowance also ends as soon as the user goes somewhere else (e.g. Settings, a book) and comes
-# back to Home: that is the Home button, which should show the dashboard again.
+# Home button -> dashboard. The Kindle's own Home is never shown in normal use: the moment it starts
+# coming to the front (the app manager announces that with an appActivating event), the dashboard is
+# opened instead. Exceptions, so that the device can always be recovered:
+#   - the file $KD/STOP exists (put it there over USB) or the dashboard is not installed;
+#   - the PC's "home" command allowed it for a while ($TMP/allow_home holds until when); that ends as
+#     soon as the user goes somewhere else (Settings, a book) and comes back to Home.
+# The loop sleeps in lipc-wait-event, so it costs nothing while nothing happens.
 home_watch() {
-	left=0; sent=0
+	left=0; burst=3; ev=""
 	while :; do
 		a=$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)
+		# $ev names the app that is coming to the front right now: do not wait until it is there.
+		case "$ev" in *com.lab126.booklet.home*) a=com.lab126.booklet.home ;; esac
 		now=$(date +%s)
 		until=$(cat "$TMP/allow_home" 2>/dev/null)
 		if [ -n "$until" ]; then
@@ -317,28 +319,32 @@ home_watch() {
 		else
 			left=0
 		fi
-		if [ "$a" = com.lab126.booklet.home ]; then
+		if [ "$a" = com.lab126.booklet.home ] && [ -z "$until" ] && [ ! -f "$KD/STOP" ]; then
 			ok=$(cat "$TMP/last_ok" 2>/dev/null)
-			if [ -n "$until" ]; then
-				:
-			elif [ $((now - sent)) -lt 9 ]; then
-				# Home pressed again right after the dashboard came up: the user wants the Kindle's own
-				# Home (settings, library). This works without the PC.
-				echo $((now + 600)) > "$TMP/allow_home"
-				left=0
-			elif [ -f "$KD/index.html" ] || { [ -n "$ok" ] && [ $((now - ok)) -lt 90 ]; } 2>/dev/null; then
+			if [ -f "$KD/index.html" ] || { [ -n "$ok" ] && [ $((now - ok)) -lt 90 ]; } 2>/dev/null; then
 				. "$DIR/config"
 				[ -n "$KR_URL" ] || KR_URL=${KR_URLS%% *}
 				lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=$(dash_url)" 2>/dev/null
-				# Wait until the browser is in front, so a slow start is not taken for a second press.
+				# Wait until the browser is in front before looking again.
 				k=0
-				while [ "$k" -lt 15 ] && [ "$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)" = com.lab126.booklet.home ]; do
-					sleep 1; k=$((k + 1))
+				while [ "$k" -lt 30 ] && [ "$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)" != com.lab126.browser ]; do
+					usleep 500000; k=$((k + 1))
 				done
-				sent=$(date +%s)
 			fi
 		fi
-		sleep 1
+		# Sleep until some app comes to the front (at most 20 s). An event can slip by while this
+		# loop is busy, so after each one look a few more times at short intervals.
+		ev=""
+		if [ "$burst" -gt 0 ]; then
+			burst=$((burst - 1)); usleep 400000
+		else
+			w0=$(date +%s)
+			ev=$(lipc-wait-event -s 20 com.lab126.appmgrd appActivating 2>/dev/null)
+			if [ $(($(date +%s) - w0)) -lt 19 ]; then
+				burst=5
+				[ -n "$ev" ] || usleep 400000  # came back early with nothing: an error, do not spin
+			fi
+		fi
 	done
 }
 
