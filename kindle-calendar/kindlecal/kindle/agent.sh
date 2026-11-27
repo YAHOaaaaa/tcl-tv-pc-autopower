@@ -10,7 +10,7 @@
 #   <id> books                sync the PC's bookshelf now
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=16
+AGENT_VER=17
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -193,6 +193,7 @@ cal_loop() {
 	sleep 5
 	while :; do
 		if [ -d "$KD" ]; then
+			notify_page tick 1  # frees a read left behind by a page that was reloaded
 			gen_books cal
 			now=$(date +%s)
 			if [ $((now - clock_at)) -ge 86400 ] || [ "$now" -lt "$clock_at" ]; then sync_clock && clock_at=$(date +%s); fi
@@ -235,10 +236,67 @@ KC=/tmp/kdash
 REF=/etc/prettyversion.txt  # an old file: a copy made with cp -p starts with an old access time
 arg_reset() { cp -p "$REF" "$1" 2>/dev/null && chmod 644 "$1"; }
 cmd_setup() {
+	# A page may be waiting on the old notify pipe: let it go before the pipe is replaced.
+	[ -p "$KC/notify" ] && timeout -t 1 sh -c "echo restart > $KC/notify" 2>/dev/null
 	rm -rf "$KC"
 	mkdir -p "$KC/arg" && chmod 755 "$KC" "$KC/arg"
 	mkfifo "$KC/run" && chmod 644 "$KC/run"
+	mkfifo "$KC/notify" && chmod 644 "$KC/notify"
 	arg_reset "$KC/arg/settings"
+}
+
+# The other direction, agent -> page: the page keeps a read open on the named pipe $KC/notify, and
+# whatever is written there reaches it at once. Used for the Home button while the dashboard page is
+# already in front: nothing reloads then, but the app manager still announces the browser twice in a
+# row, and the page is told to go back to the clock ("home").
+notify_page() { [ -p "$KC/notify" ] && timeout -t "${2:-3}" sh -c "echo $1 > $KC/notify" 2>/dev/null; }
+notify_loop() {
+	while :; do
+		last="\"$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)\""
+		lipc-wait-event -m com.lab126.appmgrd appActivating 2>/dev/null | while read -r name phase app rest; do
+			[ "$phase" = 1 ] || continue
+			[ "$app" = '"com.lab126.browser"' ] && [ "$last" = "$app" ] && notify_page home
+			last=$app
+		done
+		sleep 5
+	done
+}
+
+# The Home icon of the top bar. Its handler lives in the system's search_bar.js and starts the
+# Kindle's own Home; one call there is replaced so that it opens the dashboard directly (no flash of
+# the real Home). The new code checks the same things as home_watch: with no dashboard installed, or
+# with the file kdash/STOP, it does what the original did. Only the exact file of firmware 5.6.1.1 is
+# touched, the result must match the checksum of the patched file checked beforehand, and the
+# original is kept in $DIR/backup.  home_icon off  puts the original back.
+PILLOW_JS=/usr/share/webkit-1.0/pillow/javascripts/search_bar.js
+PILLOW_ORIG_MD5=1d3208beb9ce5b7ec591071cadb7bc75
+PILLOW_PATCH_MD5=9caa007a99f922ed4f13c1f79c4de3d7
+md5of() { set -- $(md5sum "$1" 2>/dev/null); echo "$1"; }
+home_icon() {
+	cur=$(md5of "$PILLOW_JS"); bk="$DIR/backup/search_bar.js.orig"
+	if [ "$1" = on ]; then
+		[ "$cur" = "$PILLOW_PATCH_MD5" ] && return 0
+		if [ "$cur" != "$PILLOW_ORIG_MD5" ]; then log "home icon: unknown search_bar.js ($cur), not touched"; return 1; fi
+		mkdir -p "$DIR/backup"
+		[ "$(md5of "$bk")" = "$PILLOW_ORIG_MD5" ] || cp -f "$PILLOW_JS" "$bk"
+		if [ "$(md5of "$bk")" != "$PILLOW_ORIG_MD5" ]; then log "home icon: backup failed, not touched"; return 1; fi
+		sed 's#nativeBridge.setLipcProperty(S,"start",aU+"/?context=0");#if(nativeBridge.checkFileFlag("/mnt/us/kdash/index.html")\&\&!nativeBridge.checkFileFlag("/mnt/us/kdash/STOP")){nativeBridge.setLipcProperty(S,"start","app://com.lab126.browser?view=file:///mnt/us/kdash/index.html");}else{nativeBridge.setLipcProperty(S,"start",aU+"/?context=0");}#' "$bk" > "$TMP/search_bar.js"
+		if [ "$(md5of "$TMP/search_bar.js")" != "$PILLOW_PATCH_MD5" ]; then log "home icon: patched file differs, not installed"; return 1; fi
+		src="$TMP/search_bar.js"
+	else
+		[ "$cur" = "$PILLOW_ORIG_MD5" ] && return 0
+		[ "$cur" = "$PILLOW_PATCH_MD5" ] || return 0  # not ours
+		if [ "$(md5of "$bk")" != "$PILLOW_ORIG_MD5" ]; then log "home icon: no good backup, not touched"; return 1; fi
+		src="$bk"
+	fi
+	mntroot rw > /dev/null 2>&1
+	cp -f "$src" "$PILLOW_JS.kdnew" && chmod 644 "$PILLOW_JS.kdnew" && mv -f "$PILLOW_JS.kdnew" "$PILLOW_JS"
+	sync
+	mntroot ro > /dev/null 2>&1
+	log "home icon: $1 -> $(md5of "$PILLOW_JS")"
+	# Make the bar load its script again.
+	lipc-set-prop com.lab126.pillow interrogatePillow '{"pillowId":"search_bar","function":"window.location.reload();"}' 2>/dev/null
+	return 0
 }
 open_book() {
 	case "$1" in '' | *[!0-9a-fA-F-]*) return 0 ;; esac
@@ -445,9 +503,15 @@ if [ "${KR_BOOKS:-1}" = 1 ]; then
 	echo $! > "$TMP/books.pid"
 fi
 [ -f "$TMP/cmd.pid" ] && kill "$(cat "$TMP/cmd.pid")" 2>/dev/null
+[ -f "$TMP/notify.pid" ] && kill "$(cat "$TMP/notify.pid")" 2>/dev/null
+killall lipc-wait-event 2>/dev/null  # listeners left by the loops just stopped
 cmd_setup
 cmd_loop &
 echo $! > "$TMP/cmd.pid"
+notify_loop &
+echo $! > "$TMP/notify.pid"
+# The Home icon opens the dashboard directly (KR_HOME_ICON=0, or no dashboard: the original icon).
+if [ "${KR_HOME_ICON:-1}" = 1 ] && [ "${KR_HOME_DASH:-1}" = 1 ] && [ -f "$KD/index.html" ]; then home_icon on; else home_icon off; fi
 [ -f "$TMP/cal.pid" ] && kill "$(cat "$TMP/cal.pid")" 2>/dev/null
 cal_loop &
 echo $! > "$TMP/cal.pid"

@@ -489,6 +489,19 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   }
   function openShelf() { shelfPage = 0; loadBooks(function () { drawShelf(); $("shelf").style.display = "block"; touchIdle(); }); }
 
+  // The agent talks back through a second pipe: this read stays open until the agent writes. "home"
+  // comes when the Home icon is pressed while this page is already in front (nothing reloads then).
+  function goHome() {
+    if ($("shelf").style.display == "block") { closeShelf(); } else { flash(); }
+    if (view != "day") { view = "day"; $("t1").innerHTML = "カレンダー"; render(true); }
+  }
+  function listen() {
+    load(KC + "notify", function (t) {
+      if (t.indexOf("home") == 0) { goHome(); }
+      setTimeout(listen, t ? 200 : 5000);  // nothing came: no pipe (the agent is not running), try again later
+    });
+  }
+
   tap($("t1"), function () { view = view == "day" ? "month" : "day"; $("t1").innerHTML = view == "day" ? "カレンダー" : "予定"; render(true); });
   tap($("t2"), openShelf);
   tap($("t3"), function () {
@@ -498,6 +511,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
 
   render(true);
   refresh();
+  setTimeout(listen, 1500);
   setInterval(function () { render(false); }, 5000);
   setInterval(refresh, 60000);
 })();
