@@ -15,6 +15,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import events as ev
+from . import remote
 from .render import Fonts, Status, render
 
 log = logging.getLogger("kindlecal")
@@ -72,6 +73,7 @@ class App:
         self.version = "0"
         self.content_hash = ""
         self.last_attempt: dt.datetime | None = None
+        self.remote = remote.Remote(data_dir)
         self._load_cache()
 
     # --- config -------------------------------------------------------------
@@ -385,6 +387,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         app = self.app
+        if remote.handle(self, "GET", path, query):
+            return
         if path == "/":
             params = urllib.parse.parse_qs(query)
             flash = "false" if params.get("flash", ["1"])[0] in ("0", "false", "no") else "true"
@@ -410,7 +414,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
-        path = self.path.partition("?")[0]
+        path, _, query = self.path.partition("?")
+        if remote.handle(self, "POST", path, query):
+            return
         if path not in ("/setup", "/refresh"):
             self._send(404, b"not found", "text/plain")
             return

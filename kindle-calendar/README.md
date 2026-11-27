@@ -105,6 +105,39 @@ PC の IP アドレスが変わると Kindle のアドレスも変わります�
 - **インストールしたのにサーバーが動かない（タスクの結果が `0x80070002`）** … `install.ps1` は Windows の「ターミナル（管理者）」から実行してください。Microsoft Store 版アプリの中のターミナルから実行すると、`%LOCALAPPDATA%` への書き込みがそのアプリ専用の場所に振り替えられ、タスクがプログラムを見つけられません
 - **「Port 8760 is already used by another program」と出る** … 別のソフトが同じポートを使っています。`.\install.ps1 -Port 8770` のように別のポートを指定してください
 
+## Kindle リモート（任意・脱獄した Kindle のみ）
+
+Kindle の画面を PC から見て、クリックでタップできます。Kindle Paperwhite 1（FW 5.6.1.1、NiLuJe の K5 JailBreak + Hotfix）で確かめています。脱獄の手順はこのリポジトリでは扱いません（[KindleModding](https://kindlemodding.org/) を参照）。
+
+しくみ：Kindle で動く小さなシェルスクリプト（`kindlecal/kindle/agent.sh`）が、この PC のサーバーに数十秒ごとに「やること」を聞きに来ます。画面はフレームバッファ（`/dev/fb0`）をそのまま送り、タップは PC が作った入力イベントを `/dev/input/event0` に書き込みます。Kindle 側に追加のソフトは要りません（curl・nc・gzip など標準の道具だけを使います）。
+
+1. Kindle を USB でつなぎ（例：`F:`）、この PC の Python で次を実行します。
+
+   ```powershell
+   cd kindle-calendar
+   python -m kindlecal.remote --deploy F:\ --url http://<PC の IP>:8760
+   ```
+
+2. Kindle を取り出し、ホームの検索欄に `;log runme` と入力して検索します（脱獄の dispatch 機能）。画面の左上に `kremote: OK (running)` と出れば完了で、次回からは起動時に自動で動きます。
+3. PC のブラウザで <http://localhost:8760/kr> を開きます。Kindle の画面をクリックすると、その位置をタップします。
+
+プログラムから使うとき（この PC からだけ）：
+
+| 操作 | リクエスト |
+| --- | --- |
+| 画面を取得 | `POST /kr/do` `action=shot` → `GET /kr/screen.png` |
+| タップ | `POST /kr/do` `action=tap&x=..&y=..&shot=1`（座標は 758×1024 の画面ピクセル） |
+| スワイプ | `POST /kr/do` `action=swipe&x=..&y=..&x2=..&y2=..` |
+| シェル | `POST /kr/do` `action=sh&script=...` → `GET /kr/result?id=..&wait=20` |
+| エージェント更新 | `POST /kr/do` `action=update` |
+| 状態 | `GET /kr/status` |
+
+注意：
+
+- この PC からは Kindle で root 権限のコマンドを実行できます。操作の受け付け（`/kr/do` など）はこの PC からだけで、Kindle が使う受け口（`/kr/poll` など）は同じネットワークから届きます。
+- エージェントは Kindle がスリープしないようにします（`~ds` と同じ）。USB で給電しておいてください。
+- やめるとき：`action=sh` で `mntroot rw; rm -f /etc/upstart/kremote.conf; mntroot ro; rm -rf /var/local/kremote` を実行し、Kindle を再起動します。
+
 ## 手動で動かす（インストーラーを使わない場合）
 
 ```powershell

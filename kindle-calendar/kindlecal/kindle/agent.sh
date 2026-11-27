@@ -1,0 +1,173 @@
+#!/bin/sh
+# Kindle remote agent (kindle-calendar). Runs as root from /var/local/kremote, started at boot by
+# the upstart job kremote.conf. Long-polls the PC for commands:
+#   <id> shot [delay_ms]      upload the framebuffer
+#   <id> ev <device> <n>      fetch n touch-event segments and write them to <device>
+#   <id> sh                   fetch a shell script, run it, upload its output
+#   <id> rec [seconds]        record all input devices until shortly after the first event
+#   <id> update               fetch a new version of this script and restart it
+AGENT_VER=4
+DIR=/var/local/kremote
+TMP=/tmp/kremote
+# config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
+. "$DIR/config"
+[ -n "$KR_URLS" ] || KR_URLS="$KR_URL"
+[ -n "$KR_URL" ] || KR_URL=${KR_URLS%% *}
+mkdir -p "$TMP"
+LOG="$TMP/agent.log"
+ID=$(cut -c1-8 /proc/sys/kernel/random/boot_id 2>/dev/null)
+
+log() { echo "$(date '+%m-%d %H:%M:%S') $*" >> "$LOG"; }
+
+# Move to the next server in KR_URLS (wrapping around) after a failed poll.
+next_url() {
+	found=0; first=""; nxt=""
+	for u in $KR_URLS; do
+		[ -z "$first" ] && first=$u
+		[ "$found" = 1 ] && [ -z "$nxt" ] && nxt=$u
+		[ "$u" = "$KR_URL" ] && found=1
+	done
+	[ "${nxt:-$first}" = "$KR_URL" ] && return 0
+	KR_URL=${nxt:-$first}
+	POSTM=none
+	log "switching to $KR_URL"
+}
+
+get_curl() { curl -s -f -m "${3:-60}" -o "$2" "$1"; }
+get_wget() { wget -q -T "${3:-60}" -O "$2" "$1"; }
+post_curl() { curl -s -f -m 120 -H 'Expect:' -H 'Content-Type: application/octet-stream' --data-binary "@$2" -o /dev/null "$1"; }
+post_wget() { wget -q -T 120 -O /dev/null --header='Content-Type: application/octet-stream' --post-file="$2" "$1"; }
+# Plain HTTP/1.0 over nc, for when neither curl nor wget can POST.
+post_nc() {
+	hp=${1#http://}; host=${hp%%/*}; path=/${hp#*/}; port=${host##*:}; host=${host%%:*}
+	[ "$port" = "$host" ] && port=80
+	len=$(wc -c < "$2")
+	{ printf 'POST %s HTTP/1.0\r\nHost: %s\r\nContent-Type: application/octet-stream\r\nContent-Length: %s\r\n\r\n' "$path" "$host" $len; cat "$2"; } |
+		nc "$host" "$port" > "$TMP/nc.out" 2>/dev/null
+	head -n 1 "$TMP/nc.out" | grep -q ' 200 '
+}
+post_none() { return 1; }
+
+# BusyBox 1.17 ash has no "command -v": use which.
+have() { [ -n "$(which "$1" 2>/dev/null)" ]; }
+GETM=wget
+have curl && GETM=curl
+get() { get_$GETM "$@"; }
+pick_post() {
+	echo "probe v$AGENT_VER" > "$TMP/probe"
+	POSTM=none
+	for m in curl nc wget; do
+		have $m || continue
+		if post_$m "$KR_URL/kr/out?id=0" "$TMP/probe"; then POSTM=$m; break; fi
+		log "post via $m failed"
+	done
+	log "get=$GETM post=$POSTM"
+}
+post() { post_$POSTM "$@"; }
+POSTM=none
+
+reply() { post "$KR_URL/kr/out?id=$1" "$TMP/out" || log "reply $1 failed"; }
+
+shot() {
+	if [ -n "$2" ] && [ "$2" -gt 0 ] 2>/dev/null; then usleep $(($2 * 1000)); fi
+	FB=/sys/class/graphics/fb0
+	MODE=$(head -n 1 $FB/modes 2>/dev/null)
+	W=${MODE#*:}; W=${W%%x*}; H=${MODE#*x}; H=${H%%[!0-9]*}
+	BPP=$(cat $FB/bits_per_pixel 2>/dev/null); [ -n "$BPP" ] || BPP=8
+	STRIDE=$(cat $FB/stride 2>/dev/null)
+	[ -n "$STRIDE" ] || STRIDE=$(($(cut -d, -f1 $FB/virtual_size) * BPP / 8))
+	case "$W" in '' | *[!0-9]*) W=758 ;; esac
+	case "$H" in '' | *[!0-9]*) H=1024 ;; esac
+	# The framebuffer holds several screens (virtual_size 768x6144 on a PW1): start at the shown one.
+	YOFF=$(cut -d, -f2 $FB/pan 2>/dev/null)
+	case "$YOFF" in '' | *[!0-9]*) YOFF=0 ;; esac
+	dd if=/dev/fb0 bs="$STRIDE" skip="$YOFF" count="$H" 2>/dev/null | gzip -1 > "$TMP/fb.gz"
+	post "$KR_URL/kr/shot?id=$1&w=$W&h=$H&stride=$STRIDE&bpp=$BPP" "$TMP/fb.gz" || log "shot $1 upload failed"
+}
+
+ev() {
+	k=0; msg=ok
+	while [ "$k" -lt "$3" ]; do
+		if get "$KR_URL/kr/ev/$1/$k" "$TMP/ev" 20; then
+			cat "$TMP/ev" > "$2" || msg="write to $2 failed"
+		else
+			msg="fetch segment $k failed"; break
+		fi
+		k=$((k + 1))
+	done
+	echo "$msg" > "$TMP/out"
+	reply "$1"
+}
+
+run_sh() {
+	if get "$KR_URL/kr/script/$1" "$TMP/s.sh" 30; then
+		/bin/sh "$TMP/s.sh" < /dev/null > "$TMP/out" 2>&1
+		echo "[exit $?]" >> "$TMP/out"
+	else
+		echo "fetch failed" > "$TMP/out"
+	fi
+	reply "$1"
+}
+
+rec() {
+	rm -f "$TMP"/rec.*
+	PIDS=""
+	for d in /dev/input/event*; do
+		cat "$d" > "$TMP/rec.${d##*/}" &
+		PIDS="$PIDS $!"
+	done
+	i=0; got=0; limit=$((${2:-60} * 10))
+	while [ "$i" -lt "$limit" ]; do
+		usleep 100000
+		i=$((i + 1))
+		if [ "$got" -eq 0 ]; then
+			for f in "$TMP"/rec.*; do [ -s "$f" ] && got=$i; done
+		elif [ $((i - got)) -ge 15 ]; then
+			break
+		fi
+	done
+	kill $PIDS 2>/dev/null
+	: > "$TMP/out"
+	for f in "$TMP"/rec.*; do
+		echo "#DEV /dev/input/${f##*.} $(wc -c < "$f")" >> "$TMP/out"
+		cat "$f" >> "$TMP/out"
+	done
+	reply "$1"
+}
+
+update() {
+	if get "$KR_URL/kr/agent.sh" "$TMP/agent.new" 30 && grep -q '^AGENT_VER=' "$TMP/agent.new"; then
+		cp -f "$TMP/agent.new" "$DIR/agent.sh"
+		echo updated > "$TMP/out"
+		reply "$1"
+		log "updated, restarting"
+		exec /bin/sh "$DIR/agent.sh"
+	fi
+	echo "update failed" > "$TMP/out"
+	reply "$1"
+}
+
+log "start v$AGENT_VER url=$KR_URL"
+# Keep the device awake (like ~ds) so it stays reachable over Wi-Fi.
+lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
+FAIL=0
+while :; do
+	[ "$POSTM" = none ] && pick_post
+	if get "$KR_URL/kr/poll?agent=$ID&v=$AGENT_VER&get=$GETM&post=$POSTM" "$TMP/cmds" 40; then
+		FAIL=0
+		while read -r cid cmd a1 a2; do
+			case "$cmd" in
+				shot) shot "$cid" "$a1" ;;
+				ev) ev "$cid" "$a1" "$a2" ;;
+				sh) run_sh "$cid" ;;
+				rec) rec "$cid" "$a1" ;;
+				update) update "$cid" ;;
+				*) [ -n "$cid" ] && log "unknown: $cid $cmd" ;;
+			esac
+		done < "$TMP/cmds"
+	else
+		FAIL=$((FAIL + 1))
+		next_url
+		if [ "$FAIL" -lt 6 ]; then sleep 5; else sleep 30; fi
+	fi
+done
