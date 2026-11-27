@@ -82,6 +82,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   var HOL = window.HOLIDAYS || {};
   var icsText = null, events = [], overrides = {}, st = {}, view = "day";
   var occ = [], occKey = "", lastMin = "", lastMain = "", lastHour = -1, loadedAt = new Date().getTime();
+  var ready = false;  // the first refresh() has finished; until then nothing is known about the schedule
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -370,7 +371,9 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
     key = today + "|" + (icsText == null ? 0 : icsText.length) + "|" + events.length;
     if (key != occKey || force) { occKey = key; occ = occurrences(ms, Math.max(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1), today + 2 * DAY)); changed = true; }
-    if (st.n == "0" || (st.n == null && icsText == null)) {
+    if (!ready && st.n == null && icsText == null) {
+      html = view == "month" ? monthView(now) : "";  // still loading (right after power-on): say nothing yet
+    } else if (st.n == "0" || (st.n == null && icsText == null)) {
       html = '<div class="msg">予定：未設定<br>Kindle の /var/local/kremote/ical_urls に<br>iCal の非公開アドレスを入れてください</div>';
       if (view == "month") { html = monthView(now); }
     } else { html = view == "month" ? monthView(now) : dayView(now); }
@@ -397,9 +400,11 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
       for (i = 0; i < lines.length; i++) { e = lines[i].indexOf("="); if (e > 0) { s[lines[i].substring(0, e)] = lines[i].substring(e + 1).replace(/\s+$/, ""); } }
       if (text) { st = s; }
       n = parseInt(st.n, 10) || 0;
+      // The first result is simply drawn; later changes flash the screen (see render).
+      function show() { var first = !ready; ready = true; render(first); }
       function next(k) {
         if (k >= n) { return done(); }
-        load("cal" + k + ".ics", function (t) { if (t.indexOf("BEGIN:VCALENDAR") < 0) { return render(false); } texts.push(t); next(k + 1); });
+        load("cal" + k + ".ics", function (t) { if (t.indexOf("BEGIN:VCALENDAR") < 0) { return show(); } texts.push(t); next(k + 1); });
       }
       function done() {
         var joined = texts.join("\n"), evs = [], ovr = {}, j;
@@ -407,7 +412,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
           for (j = 0; j < texts.length; j++) { try { parseICS(texts[j], evs, ovr); } catch (err) {} }
           icsText = joined; events = evs; overrides = ovr; occKey = "";
         }
-        render(false);
+        show();
       }
       next(0);
     });

@@ -9,8 +9,9 @@
 #   <id> home [minutes]       open the Kindle's own Home (library) and let it stay for a while
 #   <id> books                sync the PC's bookshelf now
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
+# the dashboard is the first screen after power-on (KR_BOOT_DASH=0 turns it off, see boot_default),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=17
+AGENT_VER=18
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -157,16 +158,35 @@ KD=/mnt/us/kdash
 dash_url() {
 	if [ -f "$KD/index.html" ]; then echo "file://$KD/index.html"; else echo "$KR_URL/dash"; fi
 }
-# Once per boot, show the dashboard (KR_OPEN_DASH=0 turns it off).
+# Once per boot, make sure the dashboard is in front (KR_OPEN_DASH=0 turns it off). Usually there is
+# nothing to do: the dashboard is the first screen (boot_default), or home_watch has replaced the Home.
+# What is left: another app in front, or nothing at all because the first start failed (the system
+# then shows its "application error" box, which is closed here).
+ALERT_HIDE='{"clientParams":{"alertId":"appmgrAppFailedFatal","hide":true}}'
 open_dash() {
 	[ "${KR_OPEN_DASH:-1}" = 1 ] || return 0
 	[ -f "$TMP/dash_opened" ] && return 0
 	: > "$TMP/dash_opened"
-	# A running browser ignores a new "view": go Home first (the browser unloads when paused).
-	lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
-	sleep 3
-	lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=$(dash_url)" 2>/dev/null
-	log "opened $(dash_url)"
+	k=0
+	while [ "$k" -lt 20 ]; do
+		sleep 3
+		k=$((k + 1))
+		[ -f "$KD/STOP" ] && return 0
+		a=$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)
+		[ "$a" = com.lab126.browser ] && return 0
+		# The browser is still starting: leave it alone.
+		[ -z "$a" ] && pgrep -f 'mesquite -l com.lab126.browser' > /dev/null 2>&1 && continue
+		# Another app in front: home_watch may be dealing with it.
+		[ -n "$a" ] && [ "$k" -lt 2 ] && continue
+		[ -z "$a" ] && lipc-set-prop com.lab126.pillow pillowAlert "$ALERT_HIDE" 2>/dev/null
+		lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=$(dash_url)" 2>/dev/null
+		log "opened $(dash_url) (in front was: ${a:-nothing})"
+		if [ -z "$a" ]; then
+			sleep 5
+			lipc-set-prop com.lab126.pillow pillowAlert "$ALERT_HIDE" 2>/dev/null
+		fi
+		return 0
+	done
 }
 
 # Standalone dashboard data: every 5 minutes fetch the iCal feeds listed in $DIR/ical_urls (one URL a
@@ -297,6 +317,142 @@ home_icon() {
 	# Make the bar load its script again.
 	lipc-set-prop com.lab126.pillow interrogatePillow '{"pillowId":"search_bar","function":"window.location.reload();"}' 2>/dev/null
 	return 0
+}
+
+# The first screen after power-on. When the framework is up, the app manager starts "the default
+# application", and which one that is, is one row of the application registry ($REG, a SQLite file):
+#   associations:  com.lab126.booklet.home | application | none | true      <- the Kindle's own Home
+# boot_default on   gives that role to the browser, with the dashboard as the page it starts with
+#                   (property defaultContext): the real Home is not even loaded at power-on.
+#                   The browser also gets start-up time limits like those of the Home (30/40/30 s
+#                   instead of the default 10): right after power-on the Kindle is busy, and an app
+#                   that needs longer than its limit is killed with an "application error" box.
+# boot_default off  puts the registry back. The untouched file is kept in $DIR/backup/appreg.db.orig.
+# Safety net: the upstart job kdash-guard runs $DIR/guard.sh at every framework start, long before
+# the app manager looks the default up. It counts the starts the agent did not confirm (boot_confirm)
+# and after three of them, or with the file kdash/STOP, or without the dashboard, it puts the Kindle's
+# own Home back by itself and leaves the reason in $DIR/boot_dash.off (remove it to try again).
+REG=/var/local/appreg.db
+GUARD_CONF=/etc/upstart/kdash-guard.conf
+us_mounted() { [ -d /mnt/us/documents ]; }  # not in USB drive mode
+reg_default() { sqlite3 "$REG" "select handlerId from associations where interface='application' and contentId='none' and defaultAssoc='true';" 2>/dev/null; }
+reg_props() { sqlite3 "$REG" "select name || '=' || value from properties where handlerId='com.lab126.browser' and name in ('defaultContext','maxExecTime','maxLoadTime','maxGoTime') order by name;" 2>/dev/null | tr '\n' ' '; }
+write_guard() {
+	cat > "$DIR/guard.new" << 'KD_GUARD_EOF'
+#!/bin/sh
+# kindle-calendar boot guard, written by agent.sh (see boot_default there). Run by the upstart job
+# kdash-guard at every framework start;  guard.sh stock [why]  puts the registry back at once.
+D=/var/local/appreg.db
+K=/var/local/kremote
+N=$K/boot_try
+cur() { sqlite3 $D "select handlerId from associations where interface='application' and contentId='none' and defaultAssoc='true';" 2>/dev/null; }
+stock() {
+	sqlite3 $D "begin; delete from associations where handlerId='com.lab126.browser' and interface='application' and contentId='none'; delete from properties where handlerId='com.lab126.browser' and name in ('defaultContext','maxExecTime','maxLoadTime','maxGoTime'); insert or replace into associations(handlerId,interface,contentId,defaultAssoc) values('com.lab126.booklet.home','application','none','true'); commit;" 2>/dev/null
+	echo "$(date -u '+%m-%d %H:%M:%S') first screen back to the Kindle's own: $1 (now $(cur))" >> $K/guard.log
+	rm -f $N
+}
+if [ "$1" = stock ]; then stock "${2:-asked}"; exit 0; fi
+c=$(cur)
+s=no; [ -d /mnt/us/documents ] && s=yes
+echo "$(date -u '+%m-%d %H:%M:%S') default app $c, storage there: $s, starts not confirmed before this one: $(cat $N 2>/dev/null)" > $K/guard.last
+[ "$c" = com.lab126.booklet.home ] && exit 0
+if [ "$c" != com.lab126.browser ]; then stock "odd default app '$c'"; exit 0; fi
+if [ -d /mnt/us/documents ]; then
+	if [ -f /mnt/us/kdash/STOP ]; then stock "stop file"; exit 0; fi
+	if [ ! -f /mnt/us/kdash/index.html ]; then stock "no dashboard"; exit 0; fi
+fi
+n=$(cat $N 2>/dev/null)
+case "$n" in '' | *[!0-9]*) n=0 ;; esac
+if [ "$n" -ge 3 ]; then
+	stock "$n starts in a row without the dashboard"
+	echo "$n starts in a row without the dashboard" > $K/boot_dash.off
+else
+	echo $((n + 1)) > $N
+fi
+exit 0
+KD_GUARD_EOF
+	if [ "$(md5of "$DIR/guard.new")" = "$(md5of "$DIR/guard.sh")" ]; then
+		rm -f "$DIR/guard.new"
+	else
+		chmod 755 "$DIR/guard.new" && mv -f "$DIR/guard.new" "$DIR/guard.sh"
+	fi
+	cat > "$TMP/kdash-guard.conf" << 'KD_GUARD_EOF'
+# kindle-calendar: at every framework start, check that the dashboard may be the first screen and
+# put the Kindle's own Home back when it could not be shown (see boot_default in agent.sh).
+start on started framework
+task
+script
+    [ -f /var/local/kremote/guard.sh ] && timeout -t 20 /bin/sh /var/local/kremote/guard.sh || true
+end script
+KD_GUARD_EOF
+}
+guard_conf() {
+	if [ "$1" = on ]; then
+		[ "$(md5of "$GUARD_CONF")" = "$(md5of "$TMP/kdash-guard.conf")" ] && return 0
+	else
+		[ -f "$GUARD_CONF" ] || return 0
+	fi
+	mntroot rw > /dev/null 2>&1
+	if [ "$1" = on ]; then
+		cp -f "$TMP/kdash-guard.conf" "$GUARD_CONF.kdnew" && chmod 644 "$GUARD_CONF.kdnew" && mv -f "$GUARD_CONF.kdnew" "$GUARD_CONF"
+	else
+		rm -f "$GUARD_CONF"
+	fi
+	sync
+	mntroot ro > /dev/null 2>&1
+	log "boot screen: guard job $1"
+}
+boot_default() {
+	write_guard
+	if [ "$1" != on ]; then
+		if [ "$(reg_default)" != com.lab126.booklet.home ]; then
+			/bin/sh "$DIR/guard.sh" stock "$2"
+			log "boot screen: the Kindle's own again, $2 (now $(reg_default))"
+		fi
+		return 0
+	fi
+	guard_conf on
+	if [ "$(md5of "$GUARD_CONF")" != "$(md5of "$TMP/kdash-guard.conf")" ] || [ ! -f "$DIR/guard.sh" ]; then
+		log "boot screen: no guard, registry not touched"
+		return 1
+	fi
+	ctx="view=file://$KD/index.html"
+	cur=$(reg_default)
+	if [ "$cur" = com.lab126.browser ]; then
+		[ "$(reg_props)" = "defaultContext=$ctx maxExecTime=30 maxGoTime=30 maxLoadTime=40 " ] && return 0
+	elif [ "$cur" = com.lab126.booklet.home ]; then
+		mkdir -p "$DIR/backup"
+		[ -f "$DIR/backup/appreg.db.orig" ] || cp -p "$REG" "$DIR/backup/appreg.db.orig"
+	else
+		log "boot screen: unknown default app '$cur', not touched"
+		return 1
+	fi
+	sqlite3 "$REG" "begin; update associations set defaultAssoc='false' where interface='application' and contentId='none' and handlerId='com.lab126.booklet.home'; insert or replace into associations(handlerId,interface,contentId,defaultAssoc) values('com.lab126.browser','application','none','true'); insert or replace into properties(handlerId,name,value) values('com.lab126.browser','defaultContext','$ctx'); insert or replace into properties(handlerId,name,value) values('com.lab126.browser','maxExecTime','30'); insert or replace into properties(handlerId,name,value) values('com.lab126.browser','maxLoadTime','40'); insert or replace into properties(handlerId,name,value) values('com.lab126.browser','maxGoTime','30'); commit;" 2>/dev/null
+	log "boot screen: dashboard (default app now $(reg_default), $(reg_props))"
+}
+# Tell the guard that this start went well: the dashboard page answers on its pipe. Until then the
+# guard's count stays. If the browser is in front but the page stays silent, it is loaded once more.
+boot_confirm() {
+	us_mounted && [ ! -d "$KD" ] && return 0  # no standalone dashboard on this Kindle
+	i=0; again=0
+	while [ "$i" -lt 12 ]; do
+		sleep 10
+		i=$((i + 1))
+		if notify_page tick 2; then
+			[ -f "$DIR/boot_try" ] && log "boot screen: the dashboard is up (guard count was $(cat "$DIR/boot_try"))"
+			rm -f "$DIR/boot_try"
+			return 0
+		fi
+		if [ "$i" -ge 4 ] && [ "$again" = 0 ] && [ -f "$KD/index.html" ] && [ ! -f "$KD/STOP" ] && [ "$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)" = com.lab126.browser ]; then
+			again=1
+			log "boot screen: the page is silent, opening it again"
+			# A running browser ignores a new "view": go by way of the settings (the browser unloads when paused).
+			lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.settings 2>/dev/null
+			sleep 3
+			lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=file://$KD/index.html" 2>/dev/null
+		fi
+	done
+	log "boot screen: dashboard page not seen after this start"
 }
 open_book() {
 	case "$1" in '' | *[!0-9a-fA-F-]*) return 0 ;; esac
@@ -510,13 +666,32 @@ cmd_loop &
 echo $! > "$TMP/cmd.pid"
 notify_loop &
 echo $! > "$TMP/notify.pid"
-# The Home icon opens the dashboard directly (KR_HOME_ICON=0, or no dashboard: the original icon).
-if [ "${KR_HOME_ICON:-1}" = 1 ] && [ "${KR_HOME_DASH:-1}" = 1 ] && [ -f "$KD/index.html" ]; then home_icon on; else home_icon off; fi
+if us_mounted; then
+	# The Home icon opens the dashboard directly (KR_HOME_ICON=0, or no dashboard: the original icon).
+	if [ "${KR_HOME_ICON:-1}" = 1 ] && [ "${KR_HOME_DASH:-1}" = 1 ] && [ -f "$KD/index.html" ]; then home_icon on; else home_icon off; fi
+	# The dashboard is the first screen after power-on (see boot_default).
+	if [ "${KR_BOOT_DASH:-1}" != 1 ] || [ "${KR_HOME_DASH:-1}" != 1 ]; then
+		boot_default off "switched off"
+		guard_conf off
+	elif [ ! -f "$KD/index.html" ]; then
+		boot_default off "no dashboard"
+	elif [ -f "$KD/STOP" ]; then
+		boot_default off "stop file"
+	elif [ -f "$DIR/boot_dash.off" ]; then
+		log "boot screen: left as the Kindle's own ($(cat "$DIR/boot_dash.off"))"
+	else
+		boot_default on
+	fi
+else
+	log "USB drive mode: Home icon and first screen left as they are"
+fi
+[ -f "$TMP/confirm.pid" ] && kill "$(cat "$TMP/confirm.pid")" 2>/dev/null
+boot_confirm &
+echo $! > "$TMP/confirm.pid"
 [ -f "$TMP/cal.pid" ] && kill "$(cat "$TMP/cal.pid")" 2>/dev/null
 cal_loop &
 echo $! > "$TMP/cal.pid"
-# The dashboard no longer waits for the PC.
-(sleep 20; open_dash) &
+open_dash &
 # Keep the device awake (like ~ds) so it stays reachable over Wi-Fi.
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 FAIL=0
