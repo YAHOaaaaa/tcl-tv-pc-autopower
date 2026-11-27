@@ -41,6 +41,27 @@ td i { display: block; font-style: normal; font-size: 22px; line-height: 16px; }
 #foot { position: absolute; left: 28px; right: 28px; top: 860px; height: 36px; line-height: 36px; border-top: 2px solid #ccc;
         font-size: 20px; color: #444; text-align: right; white-space: nowrap; overflow: hidden; }
 #flash { position: absolute; left: 0; top: 0; width: 758px; height: 897px; background: #000; display: none; }
+/* bookshelf (covers the whole page) */
+#shelf { position: absolute; left: 0; top: 0; width: 758px; height: 897px; background: #fff; display: none; }
+#stop { position: relative; height: 66px; line-height: 66px; border-bottom: 3px solid #000; text-align: center; font-size: 32px; font-weight: bold; }
+#stop em { position: absolute; right: 18px; top: 0; font-size: 22px; font-style: normal; font-weight: normal; color: #444; }
+#sback { position: absolute; left: 10px; top: 9px; height: 44px; line-height: 44px; padding: 0 14px; font-size: 24px;
+         font-weight: normal; border: 2px solid #000; border-radius: 8px; }
+a.row { display: block; position: relative; height: 144px; border-bottom: 1px solid #888; }
+a.row img, a.row .noimg { position: absolute; left: 16px; top: 7px; width: 96px; height: 130px; border: 1px solid #000; }
+a.row .noimg { background: #ddd; color: #000; text-align: center; line-height: 130px; font-size: 34px; font-weight: bold; }
+a.row .bt { position: absolute; left: 128px; right: 16px; top: 10px; font-size: 27px; line-height: 35px; height: 105px; overflow: hidden; }
+a.row .ba { position: absolute; left: 128px; right: 16px; bottom: 7px; height: 26px; line-height: 26px; font-size: 20px; color: #444;
+            white-space: nowrap; overflow: hidden; }
+#snav { position: absolute; left: 0; right: 0; bottom: 0; height: 92px; border-top: 3px solid #000; }
+#snav .nb { position: absolute; top: 12px; width: 230px; height: 62px; line-height: 62px; text-align: center; font-size: 30px;
+            border: 3px solid #000; border-radius: 12px; }
+#sprev { left: 14px; } #snext { right: 14px; }
+#snav .off { border-color: #bbb; color: #bbb; }
+#spg { position: absolute; left: 252px; right: 252px; top: 12px; line-height: 62px; text-align: center; font-size: 26px; white-space: nowrap; }
+a.row:-webkit-any-link, a.nb:-webkit-any-link, a#sback:-webkit-any-link { color: #000; text-decoration: none !important; }
+a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
+.smsg { font-size: 28px; line-height: 46px; margin: 40px 28px; }
 </style>
 <script src="holidays.js"></script>
 </head><body>
@@ -52,6 +73,7 @@ td i { display: block; font-style: normal; font-size: 22px; line-height: 16px; }
 <a class="tile" id="t3" style="left:476px" href="#">Kindle</a>
 </div>
 <div id="foot"></div>
+<div id="shelf"></div>
 <div id="flash"></div>
 <script>
 (function () {
@@ -394,9 +416,86 @@ td i { display: block; font-style: normal; font-size: 22px; line-height: 16px; }
   function tap(el, fn) {
     el.onclick = function () { el.className += " on"; setTimeout(function () { el.className = el.className.replace(" on", ""); fn(); }, 150); return false; };
   }
+
+  // ------------------------------------------- commands to the Kindle
+  // A page cannot run anything on the Kindle, but the agent watches two things this page can do:
+  // reading the file arg/<command> marks the command, reading the named pipe "run" wakes the agent
+  // (its answer "ok" is what the read returns). No PC and no network are involved.
+  var KC = "file:///tmp/kdash/";
+  function send(arg, cb) {
+    load(KC + "arg/" + arg, function (t) {
+      if (!t) { return cb(false); }
+      var done = false, timer = setTimeout(function () { if (!done) { done = true; cb(false); } }, 8000);
+      load(KC + "run", function (r) { if (done) { return; } done = true; clearTimeout(timer); cb(r.indexOf("ok") == 0); });
+    });
+  }
+
+  // ------------------------------------------------------- bookshelf
+  var books = [], shelfPage = 0, PER = 5, busy = false, idle = null;
+  function attr(s) { return esc(s).replace(/"/g, "&quot;"); }
+  function loadBooks(cb) {
+    load("books.txt", function (text) {
+      var lines = text.split("\n"), i, f, a, b = [];
+      for (i = 0; i < lines.length; i++) {
+        f = lines[i].split("\t");
+        if (f.length < 2 || !f[0]) { continue; }
+        a = "";
+        try { if (f[4] && f[4] != "-") { a = JSON.parse(f[4])[0].name.display || ""; } } catch (e) {}
+        b.push({ id: f[0], title: f[1], pct: parseFloat(f[2]) || 0, cover: f[3] && f[3] != "-" ? f[3] : "", author: a });
+      }
+      if (text) { books = b; }
+      cb();
+    });
+  }
+  function closeShelf() { clearTimeout(idle); $("shelf").style.display = "none"; busy = false; flash(); }
+  function touchIdle() { clearTimeout(idle); idle = setTimeout(closeShelf, 180000); }  // it is a clock first
+  function drawShelf(note) {
+    var pages = Math.max(Math.ceil(books.length / PER), 1), h, i, b, links, k;
+    if (shelfPage >= pages) { shelfPage = pages - 1; }
+    h = '<div id="stop"><a id="sback" href="#">◀ 戻る</a>本棚<em>' + books.length + " 冊</em></div>";
+    for (i = shelfPage * PER; i < Math.min(books.length, (shelfPage + 1) * PER); i++) {
+      b = books[i];
+      h += '<a class="row" href="#" data-i="' + i + '">' +
+        (b.cover ? '<img src="' + attr(b.cover) + '" alt="">' : '<span class="noimg">' + esc(b.title.substring(0, 2)) + "</span>") +
+        '<span class="bt">' + esc(b.title) + '</span><span class="ba">' + esc(b.author) +
+        (b.pct >= 1 ? (b.author ? "　・　" : "") + Math.round(b.pct) + "% まで読んだ" : "") + "</span></a>";
+    }
+    if (!books.length) { h += '<div class="smsg">この Kindle に本がありません。<br>USB で documents フォルダに入れるか、PC の「Kindle本棚」フォルダに入れてください。</div>'; }
+    h += '<div id="snav">' +
+      (shelfPage > 0 ? '<a class="nb" id="sprev" href="#">◀ 前へ</a>' : '<span class="nb off" id="sprev">◀ 前へ</span>') +
+      '<span id="spg">' + (note || (shelfPage + 1) + " / " + pages) + "</span>" +
+      (shelfPage < pages - 1 ? '<a class="nb" id="snext" href="#">次へ ▶</a>' : '<span class="nb off" id="snext">次へ ▶</span>') + "</div>";
+    $("shelf").innerHTML = h;
+    tap($("sback"), closeShelf);
+    if (shelfPage > 0) { tap($("sprev"), function () { shelfPage--; drawShelf(); touchIdle(); }); }
+    if (shelfPage < pages - 1) { tap($("snext"), function () { shelfPage++; drawShelf(); touchIdle(); }); }
+    links = $("shelf").getElementsByTagName("a");
+    for (k = 0; k < links.length; k++) { if (links[k].className == "row") { bindBook(links[k]); } }
+  }
+  function bindBook(el) {
+    el.onclick = function () {
+      var b = books[parseInt(el.getAttribute("data-i"), 10)];
+      if (busy || !b) { return false; }
+      busy = true; touchIdle();
+      el.className = "row on";  // E Ink shows no animation: turn the row black at once
+      $("spg").innerHTML = "開いています…";
+      setTimeout(function () {  // give the screen time to show it before the reader takes over
+        send("open-" + b.id, function (ok) {
+          if (ok) { setTimeout(function () { busy = false; }, 20000); return; }
+          busy = false; el.className = "row"; $("spg").innerHTML = "開けませんでした";
+        });
+      }, 300);
+      return false;
+    };
+  }
+  function openShelf() { shelfPage = 0; loadBooks(function () { drawShelf(); $("shelf").style.display = "block"; touchIdle(); }); }
+
   tap($("t1"), function () { view = view == "day" ? "month" : "day"; $("t1").innerHTML = view == "day" ? "カレンダー" : "予定"; render(true); });
-  tap($("t2"), function () { if (st.pc) { location.href = st.pc + "/shelf"; } });
-  tap($("t3"), function () { if (st.pc) { location.href = st.pc + "/dash/library"; } });
+  tap($("t2"), openShelf);
+  tap($("t3"), function () {
+    $("foot").innerHTML = "Kindle の画面を開いています…";
+    send("home", function (ok) { if (!ok) { $("foot").innerHTML = "※ 開けませんでした（ホームボタンを続けて 2 回押してください）"; } });
+  });
 
   render(true);
   refresh();

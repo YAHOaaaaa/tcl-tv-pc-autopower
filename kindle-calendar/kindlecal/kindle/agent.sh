@@ -10,7 +10,7 @@
 #   <id> books                sync the PC's bookshelf now
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=14
+AGENT_VER=15
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -193,6 +193,7 @@ cal_loop() {
 	sleep 5
 	while :; do
 		if [ -d "$KD" ]; then
+			gen_books cal
 			now=$(date +%s)
 			if [ $((now - clock_at)) -ge 86400 ] || [ "$now" -lt "$clock_at" ]; then sync_clock && clock_at=$(date +%s); fi
 			i=0; ok=1
@@ -224,6 +225,74 @@ cal_loop() {
 		fi
 		sleep 300
 	done
+}
+
+# Commands from the dashboard page, with no PC and no network. A web page cannot run anything, but it
+# can read files: it reads an "argument" file in $KC/arg (the read changes the file's access time),
+# then reads the named pipe $KC/run. Opening the pipe wakes cmd_loop at once, which runs the arguments
+# that were just read:  home = show the Kindle's own Home,  open-<uuid> = open that book in the reader.
+KC=/tmp/kdash
+REF=/etc/prettyversion.txt  # an old file: a copy made with cp -p starts with an old access time
+arg_reset() { cp -p "$REF" "$1" 2>/dev/null && chmod 644 "$1"; }
+cmd_setup() {
+	rm -rf "$KC"
+	mkdir -p "$KC/arg" && chmod 755 "$KC" "$KC/arg"
+	mkfifo "$KC/run" && chmod 644 "$KC/run"
+	arg_reset "$KC/arg/home"
+}
+open_book() {
+	case "$1" in '' | *[!0-9a-fA-F-]*) return 0 ;; esac
+	loc=$(sqlite3 /var/local/cc.db "select p_location from Entries where p_uuid='$1' limit 1;" 2>/dev/null)
+	if [ -z "$loc" ] || [ ! -f "$loc" ]; then log "open: $1 not found"; return 0; fi
+	# The reader takes the path URL-encoded (every byte but "/").
+	enc=$(printf '%s' "$loc" | hexdump -v -e '/1 "%02X "' | sed -e 's/\([0-9A-F][0-9A-F]\) /%\1/g' -e 's|%2F|/|g')
+	lipc-set-prop com.lab126.appmgrd start "app://com.lab126.booklet.reader$enc" 2>/dev/null
+}
+cmd_loop() {
+	base=$(stat -c %X "$KC/arg/home" 2>/dev/null)
+	while :; do
+		[ -p "$KC/run" ] || { sleep 5; continue; }
+		echo ok > "$KC/run" 2>/dev/null || { sleep 2; continue; }  # blocks until the page opens the pipe
+		now=$(date +%s)
+		for f in "$KC"/arg/*; do
+			at=$(stat -c %X "$f" 2>/dev/null)
+			[ -n "$at" ] && [ "$at" != "$base" ] || continue
+			arg_reset "$f"
+			[ $((now - at)) -le 15 ] || continue  # read long ago and never sent
+			n=${f##*/}
+			case "$n" in
+				home)
+					echo $((now + 600)) > "$TMP/allow_home"
+					lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null ;;
+				open-*) open_book "${n#open-}" ;;
+			esac
+		done
+		usleep 300000  # let the page close the pipe before it is offered again
+	done
+}
+
+# The page's bookshelf: every book on this Kindle (from its content catalog), newest read first, as
+# $KD/books.txt:  uuid <TAB> title <TAB> percent read <TAB> cover <TAB> credits (JSON).
+# $1 keeps the temporary files of the two callers apart.
+gen_books() {
+	[ -d "$KD" ] && [ -d "$KC/arg" ] || return 0
+	T=$(printf '\t')
+	sqlite3 -separator "$T" /var/local/cc.db "select p_uuid, p_location, ifnull(nullif(replace(p_titles_0_nominal, '$T', ' '), ''), '-'), ifnull(nullif(p_percentFinished, ''), '-'), ifnull(nullif(p_thumbnail, ''), '-'), ifnull(nullif(replace(j_credits, '$T', ' '), ''), '-') from Entries where p_type = 'Entry:Item' and p_location like '/mnt/us/documents/%' and p_location not like '/mnt/us/documents/dictionaries/%' and p_location not like '%.run_hotfix' order by p_lastAccess desc, p_titles_0_nominal;" > "$TMP/books.raw.$1" 2>/dev/null || return 0
+	: > "$KD/.books.$1.tmp"
+	while IFS="$T" read -r uuid loc title pct thumb credits; do
+		[ -n "$uuid" ] && [ -f "$loc" ] || continue
+		cover="-"
+		case "$loc" in
+			/mnt/us/documents/pc-books/*)
+				id=$(awk -F'|' -v n="${loc##*/}" '$4 == n { print $1; exit }' "$KD/pc-books.idx" 2>/dev/null)
+				[ -n "$id" ] && [ -f "$KD/covers/$id.png" ] && cover="covers/$id.png" ;;
+		esac
+		[ "$cover" = "-" ] && [ -f "$thumb" ] && cover="file://$thumb"
+		[ "$title" = "-" ] && title=${loc##*/}
+		echo "$uuid$T$title$T$pct$T$cover$T$credits" >> "$KD/.books.$1.tmp"
+		[ -f "$KC/arg/open-$uuid" ] || arg_reset "$KC/arg/open-$uuid"
+	done < "$TMP/books.raw.$1"
+	mv -f "$KD/.books.$1.tmp" "$KD/books.txt"
 }
 
 # Home button -> dashboard: whenever the Kindle's Home (library) comes to the front, open the
@@ -297,6 +366,20 @@ sync_books() {
 	fi
 	mkdir -p "$BOOKS"
 	changed=0
+	if [ -d "$KD" ]; then
+		# For the standalone bookshelf: which file is which book, and the small covers the PC makes.
+		cp -f "$TMP/books.idx" "$KD/pc-books.idx"
+		mkdir -p "$KD/covers"
+		while IFS='|' read -r id size mtime name; do
+			[ -n "$id" ] || continue
+			[ -f "$KD/covers/$id.png" ] && continue
+			if get "$url/shelf/cover/$id.png" "$KD/covers/.part" 60 && [ -s "$KD/covers/.part" ]; then
+				mv -f "$KD/covers/.part" "$KD/covers/$id.png"; changed=2
+			else
+				rm -f "$KD/covers/.part"
+			fi
+		done < "$TMP/books.idx"
+	fi
 	cut -d'|' -f4 "$TMP/books.idx" > "$TMP/books.names"
 	while IFS='|' read -r id size mtime name; do
 		[ -n "$id" ] && [ -n "$name" ] || continue
@@ -326,6 +409,10 @@ sync_books() {
 		[ "$found" = 0 ] && rm -rf "$d"
 	done
 	[ "$changed" = 1 ] && lipc-set-prop com.lab126.scanner doFullScan 1 2>/dev/null
+	if [ "$changed" != 0 ]; then
+		[ "$changed" = 1 ] && sleep 20  # let the catalog take the new files in
+		gen_books sync
+	fi
 	return 0
 }
 book_loop() {
@@ -351,6 +438,10 @@ if [ "${KR_BOOKS:-1}" = 1 ]; then
 	book_loop &
 	echo $! > "$TMP/books.pid"
 fi
+[ -f "$TMP/cmd.pid" ] && kill "$(cat "$TMP/cmd.pid")" 2>/dev/null
+cmd_setup
+cmd_loop &
+echo $! > "$TMP/cmd.pid"
 [ -f "$TMP/cal.pid" ] && kill "$(cat "$TMP/cal.pid")" 2>/dev/null
 cal_loop &
 echo $! > "$TMP/cal.pid"
