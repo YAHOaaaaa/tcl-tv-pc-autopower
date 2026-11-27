@@ -10,7 +10,7 @@
 #   <id> books                sync the PC's bookshelf now
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=12
+AGENT_VER=13
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -164,15 +164,30 @@ open_dash() {
 }
 
 # Home button -> dashboard: whenever the Kindle's Home (library) comes to the front, open the
-# dashboard instead, unless "home" allowed the library until the time in $TMP/allow_home, or the
-# PC has not answered for 90 s (then the dashboard could not load, so the library stays usable).
+# dashboard instead, unless "home" allowed the Kindle's Home ($TMP/allow_home holds until when), or
+# the PC has not answered for 90 s (then the dashboard could not load, so the library stays usable).
+# The allowance also ends as soon as the user goes somewhere else (e.g. Settings, a book) and comes
+# back to Home: that is the Home button, which should show the dashboard again.
 home_watch() {
+	left=0
 	while :; do
-		if [ "$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)" = com.lab126.booklet.home ]; then
-			now=$(date +%s)
-			until=$(cat "$TMP/allow_home" 2>/dev/null)
+		a=$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)
+		now=$(date +%s)
+		until=$(cat "$TMP/allow_home" 2>/dev/null)
+		if [ -n "$until" ]; then
+			if [ "$now" -ge "$until" ] 2>/dev/null; then
+				rm -f "$TMP/allow_home"; until=""; left=0
+			elif [ -n "$a" ] && [ "$a" != com.lab126.booklet.home ] && [ "$a" != com.lab126.browser ]; then
+				left=1
+			elif [ "$a" = com.lab126.booklet.home ] && [ "$left" = 1 ]; then
+				rm -f "$TMP/allow_home"; until=""; left=0
+			fi
+		else
+			left=0
+		fi
+		if [ "$a" = com.lab126.booklet.home ]; then
 			ok=$(cat "$TMP/last_ok" 2>/dev/null)
-			if { [ -z "$until" ] || [ "$now" -ge "$until" ]; } && [ -n "$ok" ] && [ $((now - ok)) -lt 90 ] 2>/dev/null; then
+			if [ -z "$until" ] && [ -n "$ok" ] && [ $((now - ok)) -lt 90 ] 2>/dev/null; then
 				. "$DIR/config"
 				lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=${KR_URL:-${KR_URLS%% *}}/dash" 2>/dev/null
 				sleep 4

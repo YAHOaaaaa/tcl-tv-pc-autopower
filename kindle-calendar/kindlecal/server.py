@@ -441,8 +441,8 @@ class Handler(BaseHTTPRequestHandler):
             seen = app.remote.agent.get("seen") or 0
             if time.time() - seen < 90:
                 app.remote.enqueue(f"home {dashboard.LIBRARY_MINUTES}")
-                body = (f"<p>Kindle のホーム画面を開いています…</p><p>これから {dashboard.LIBRARY_MINUTES} 分間は、"
-                        "ホームボタンで Kindle のホーム画面（設定など）が開きます。その後はまたダッシュボードに戻ります。</p>")
+                body = ("<p>Kindle のホーム画面を開いています…</p><p>設定などを開いた後にホームボタンを押すと、"
+                        f"ダッシュボードに戻ります（何もしなければ {dashboard.LIBRARY_MINUTES} 分で戻ります）。</p>")
             else:
                 body = "<p>Kindle リモートが PC につながっていないため、Kindle のホーム画面を開けません。</p>"
             self._send(200, (dashboard.LIBRARY_PAGE % {"body": body}).encode("utf-8"), "text/html; charset=utf-8")
