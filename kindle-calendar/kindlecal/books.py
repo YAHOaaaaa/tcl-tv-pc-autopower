@@ -201,26 +201,41 @@ def update_shelf(source: str, shelf: str) -> list[str]:
 
 # --- index for the Kindle -------------------------------------------------------------------
 
-def _kindle_name(name: str, fid: str) -> str:
-    """The file name used on the Kindle (ASCII only: its storage mangles other names)."""
-    base, ext = os.path.splitext(name)
-    if re.fullmatch(r"[A-Za-z0-9._-]{1,80}", base):
-        return base + ext.lower()
-    return f"pc-{fid}{ext.lower()}"
+def _kindle_name(title: str, ext: str) -> str:
+    """The file name used on the Kindle. Its library shows a PDF's file name as the title, so
+    this is the book title, made safe for FAT storage and the index format."""
+    t = re.sub(r"\s*\(Japanese Edition\)\s*$", "", title)
+    t = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", t)
+    t = re.sub(r"\s+", " ", t).strip().rstrip(".")
+    return (t[:70].rstrip() or "book") + ext.lower()
 
 
 def shelf_index(shelf: str) -> list[tuple[str, int, int, str, str]] | None:
     """[(id, size, mtime, kindle name, path)] or None when the shelf folder is missing."""
     if not os.path.isdir(shelf):
         return None
-    out = []
+    titles = {}
+    state_dir = os.path.join(shelf, ".kindlecal")
+    if os.path.isdir(state_dir):
+        for n in os.listdir(state_dir):
+            try:
+                with open(os.path.join(state_dir, n), encoding="utf-8") as f:
+                    titles[os.path.splitext(n)[0]] = json.load(f).get("title") or ""
+            except (OSError, ValueError):
+                pass
+    out, used = [], set()
     for name in sorted(os.listdir(shelf)):
         path = os.path.join(shelf, name)
         if not os.path.isfile(path) or not name.lower().endswith(EXTS) or name.endswith(".tmp"):
             continue
         st = os.stat(path)
         fid = hashlib.sha1(name.encode("utf-8")).hexdigest()[:16]
-        out.append((fid, st.st_size, int(st.st_mtime), _kindle_name(name, fid), path))
+        base, ext = os.path.splitext(name)
+        kname = _kindle_name(titles.get(base) or base, ext)
+        if kname in used:  # two books with the same title
+            kname = _kindle_name(f"{os.path.splitext(kname)[0]} {fid[:4]}", ext)
+        used.add(kname)
+        out.append((fid, st.st_size, int(st.st_mtime), kname, path))
     return out
 
 

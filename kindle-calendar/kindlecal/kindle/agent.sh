@@ -10,7 +10,7 @@
 #   <id> books                sync the PC's bookshelf now
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=10
+AGENT_VER=12
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -191,6 +191,11 @@ allow_home() {
 
 # Bookshelf: mirror the PC's /books/index into documents/pc-books, then let the library rescan.
 BOOKS=/mnt/us/documents/pc-books
+# File size from the directory listing (wc -c would read the whole book from the slow storage).
+fsize() {
+	set -- $(ls -ln "$1" 2>/dev/null)
+	echo "${5:--1}"
+}
 sync_books() {
 	[ -d /mnt/us/documents ] || return 0  # USB drive mode: the storage belongs to the PC now
 	. "$DIR/config"
@@ -205,10 +210,8 @@ sync_books() {
 	while IFS='|' read -r id size mtime name; do
 		[ -n "$id" ] && [ -n "$name" ] || continue
 		f="$BOOKS/$name"
-		cur=-1
-		[ -f "$f" ] && cur=$(($(wc -c < "$f")))
-		[ "$cur" = "$size" ] && continue
-		if get "$url/books/file/$id" "$BOOKS/.part" 1800 && [ "$(($(wc -c < "$BOOKS/.part")))" = "$size" ]; then
+		[ "$(fsize "$f")" = "$size" ] && continue
+		if get "$url/books/file/$id" "$BOOKS/.part" 1800 && [ "$(fsize "$BOOKS/.part")" = "$size" ]; then
 			mv -f "$BOOKS/.part" "$f"
 			changed=1
 			log "book $name ($size bytes)"
@@ -223,6 +226,13 @@ sync_books() {
 		keep=0
 		while read -r k; do [ "$k" = "$n" ] && keep=1; done < "$TMP/books.names"
 		if [ "$keep" = 0 ]; then rm -f "$f"; changed=1; log "book $n removed"; fi
+	done
+	# Reading positions (<name>.sdr) of books that are gone.
+	for d in "$BOOKS"/*.sdr; do
+		[ -d "$d" ] || continue
+		found=0
+		for f in "${d%.sdr}".*; do [ -f "$f" ] && found=1; done
+		[ "$found" = 0 ] && rm -rf "$d"
 	done
 	[ "$changed" = 1 ] && lipc-set-prop com.lab126.scanner doFullScan 1 2>/dev/null
 	return 0
