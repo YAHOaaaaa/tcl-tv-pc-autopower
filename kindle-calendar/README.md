@@ -114,6 +114,15 @@ PC の IP アドレスが変わると Kindle のアドレスも変わります�
 - ボタンは `kindlecal/dashboard.py` の `TILES` に足せます。
 - 下の「Kindle リモート」を入れている場合、Kindle の**ホームボタンを押すとダッシュボードが開きます**。本の一覧や Kindle の設定を使うときは、ダッシュボードの「ライブラリ」を押すと、10 分間は本来のホーム画面が使えます。PC と 90 秒以上つながっていないときは、ホームボタンは本来のホーム画面のままです。止めるときは Kindle の `/var/local/kremote/config` に `KR_HOME_DASH=0` を足します。
 
+## 本棚（PC の本を Kindle のライブラリへ）
+
+Amazon のサポートが終わった Kindle（2012 年以前の機種）でも、自分の本を読めるようにする仕組みです。
+
+- PC の本棚フォルダ `Documents\Kindle本棚` にある PDF・AZW3・MOBI・TXT を、下の「Kindle リモート」が 10 分ごとに Kindle の `documents/pc-books` へコピーし、ライブラリに出します（PC から消した本は Kindle からも消えます）。
+- [kindle-ai-export](https://github.com/transitive-bullshit/kindle-ai-export) で取り込んだ本（`Documents\kindle-ai-export\out\<ASIN>`）は、サーバーが自動で Paperwhite 1 の画面（758×1024、16 階調）に合わせた PDF にして、本棚に `<ASIN>.pdf` として置きます。見開きの画像は 1 ページずつに分け（右開きの本は右から）、余白を詰めます。
+- 本棚や取り込み先の場所は、`config.json` の `books_shelf`・`books_source` で変えられます。
+- 本は自分で買ったものを、自分の端末で読むためだけに使ってください。
+
 ## Kindle リモート（任意・脱獄した Kindle のみ）
 
 Kindle の画面を PC から見て、クリックでタップできます。Kindle Paperwhite 1（FW 5.6.1.1、NiLuJe の K5 JailBreak + Hotfix）で確かめています。脱獄の手順はこのリポジトリでは扱いません（[KindleModding](https://kindlemodding.org/) を参照）。

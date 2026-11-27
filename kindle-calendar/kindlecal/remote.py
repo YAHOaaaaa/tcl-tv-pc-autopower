@@ -431,6 +431,8 @@ def do_action(rem: Remote, f: dict) -> dict:
         return {"id": rem.enqueue(f"rec {int(f.get('secs', 60))}")}
     if action == "update":
         return {"id": rem.enqueue("update")}
+    if action == "books":
+        return {"id": rem.enqueue("books")}
     if action == "learn":
         # f["id"]: result id of a "rec" command; f["dev"]: which device file in it to use
         data = rem.results.get(int(f["id"]), (0, b""))[1]

@@ -14,6 +14,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from . import books
 from . import dashboard
 from . import events as ev
 from . import remote
@@ -75,6 +76,7 @@ class App:
         self.content_hash = ""
         self.last_attempt: dt.datetime | None = None
         self.remote = remote.Remote(data_dir)
+        self.shelf = books.Shelf(self.config)
         self._dash = None
         self._load_cache()
 
@@ -410,7 +412,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         app = self.app
-        if remote.handle(self, "GET", path, query):
+        if remote.handle(self, "GET", path, query) or books.handle(self, "GET", path):
             return
         if path == "/":
             params = urllib.parse.parse_qs(query)
@@ -548,6 +550,7 @@ def serve(app: App, host: str = "0.0.0.0") -> None:
     handler = type("BoundHandler", (Handler,), {"app": app})
     httpd = Server((host, app.port), handler)
     threading.Thread(target=app.run_updater, name="updater", daemon=True).start()
+    threading.Thread(target=app.shelf.run, name="shelf", daemon=True).start()
     log.info("listening on %s:%d (Kindle: %s)", host, app.port,
              ", ".join(f"http://{ip}:{app.port}/" for ip in lan_addresses()) or "?")
     httpd.serve_forever()

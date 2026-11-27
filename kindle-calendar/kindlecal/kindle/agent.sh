@@ -7,8 +7,10 @@
 #   <id> rec [seconds]        record all input devices until shortly after the first event
 #   <id> update               fetch a new version of this script and restart it
 #   <id> home [minutes]       open the Kindle's own Home (library) and let it stay for a while
-# While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off).
-AGENT_VER=8
+#   <id> books                sync the PC's bookshelf now
+# While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
+# and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
+AGENT_VER=10
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -187,12 +189,66 @@ allow_home() {
 	reply "$1"
 }
 
+# Bookshelf: mirror the PC's /books/index into documents/pc-books, then let the library rescan.
+BOOKS=/mnt/us/documents/pc-books
+sync_books() {
+	[ -d /mnt/us/documents ] || return 0  # USB drive mode: the storage belongs to the PC now
+	. "$DIR/config"
+	url=${KR_URL:-${KR_URLS%% *}}
+	if ! get "$url/books/index" "$TMP/books.idx" 60; then
+		log "book index from $url failed"
+		return 0
+	fi
+	mkdir -p "$BOOKS"
+	changed=0
+	cut -d'|' -f4 "$TMP/books.idx" > "$TMP/books.names"
+	while IFS='|' read -r id size mtime name; do
+		[ -n "$id" ] && [ -n "$name" ] || continue
+		f="$BOOKS/$name"
+		cur=-1
+		[ -f "$f" ] && cur=$(($(wc -c < "$f")))
+		[ "$cur" = "$size" ] && continue
+		if get "$url/books/file/$id" "$BOOKS/.part" 1800 && [ "$(($(wc -c < "$BOOKS/.part")))" = "$size" ]; then
+			mv -f "$BOOKS/.part" "$f"
+			changed=1
+			log "book $name ($size bytes)"
+		else
+			rm -f "$BOOKS/.part"
+			log "book $name download failed"
+		fi
+	done < "$TMP/books.idx"
+	for f in "$BOOKS"/*; do
+		[ -f "$f" ] || continue
+		n=${f##*/}
+		keep=0
+		while read -r k; do [ "$k" = "$n" ] && keep=1; done < "$TMP/books.names"
+		if [ "$keep" = 0 ]; then rm -f "$f"; changed=1; log "book $n removed"; fi
+	done
+	[ "$changed" = 1 ] && lipc-set-prop com.lab126.scanner doFullScan 1 2>/dev/null
+	return 0
+}
+book_loop() {
+	sleep 30
+	while :; do
+		rm -f "$TMP/books.now"
+		sync_books
+		# Every 10 minutes, or sooner when the "books" command asks for it.
+		i=0
+		while [ "$i" -lt 60 ] && [ ! -f "$TMP/books.now" ]; do sleep 10; i=$((i + 1)); done
+	done
+}
+
 log "start v$AGENT_VER url=$KR_URL"
-# One watcher only, also across "update" restarts.
+# One watcher and one book loop only, also across "update" restarts.
 [ -f "$TMP/watch.pid" ] && kill "$(cat "$TMP/watch.pid")" 2>/dev/null
 if [ "${KR_HOME_DASH:-1}" = 1 ]; then
 	home_watch &
 	echo $! > "$TMP/watch.pid"
+fi
+[ -f "$TMP/books.pid" ] && kill "$(cat "$TMP/books.pid")" 2>/dev/null
+if [ "${KR_BOOKS:-1}" = 1 ]; then
+	book_loop &
+	echo $! > "$TMP/books.pid"
 fi
 # Keep the device awake (like ~ds) so it stays reachable over Wi-Fi.
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
@@ -212,6 +268,7 @@ while :; do
 				rec) rec "$cid" "$a1" ;;
 				update) update "$cid" ;;
 				home) allow_home "$cid" "$a1" ;;
+				books) : > "$TMP/books.now"; echo "sync requested" > "$TMP/out"; reply "$cid" ;;
 				*) [ -n "$cid" ] && log "unknown: $cid $cmd" ;;
 			esac
 		done < "$TMP/cmds"
