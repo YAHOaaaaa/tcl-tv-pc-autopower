@@ -10,7 +10,7 @@
 #   <id> books                sync the PC's bookshelf now
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=13
+AGENT_VER=14
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -151,7 +151,13 @@ update() {
 	reply "$1"
 }
 
-# Once per boot, after the first successful poll, show the dashboard (KR_OPEN_DASH=0 turns it off).
+# The dashboard: the standalone page on the Kindle itself (kdash, needs no PC) when it is installed,
+# else the PC's /dash.
+KD=/mnt/us/kdash
+dash_url() {
+	if [ -f "$KD/index.html" ]; then echo "file://$KD/index.html"; else echo "$KR_URL/dash"; fi
+}
+# Once per boot, show the dashboard (KR_OPEN_DASH=0 turns it off).
 open_dash() {
 	[ "${KR_OPEN_DASH:-1}" = 1 ] || return 0
 	[ -f "$TMP/dash_opened" ] && return 0
@@ -159,8 +165,65 @@ open_dash() {
 	# A running browser ignores a new "view": go Home first (the browser unloads when paused).
 	lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
 	sleep 3
-	lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=$KR_URL/dash" 2>/dev/null
-	log "opened $KR_URL/dash"
+	lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=$(dash_url)" 2>/dev/null
+	log "opened $(dash_url)"
+}
+
+# Standalone dashboard data: every 5 minutes fetch the iCal feeds listed in $DIR/ical_urls (one URL a
+# line) into $KD/cal<N>.ics and write $KD/status.txt for the page. Once a day the clock is checked
+# against the Date header of an HTTP answer (the unregistered Kindle no longer syncs its time).
+sync_clock() {
+	set -- $(curl -s -I -m 20 http://www.google.com/ | grep -i '^date:' | tr -d '\r')
+	[ $# -ge 6 ] || return 1
+	case "$4" in
+		Jan) m=01 ;; Feb) m=02 ;; Mar) m=03 ;; Apr) m=04 ;; May) m=05 ;; Jun) m=06 ;;
+		Jul) m=07 ;; Aug) m=08 ;; Sep) m=09 ;; Oct) m=10 ;; Nov) m=11 ;; Dec) m=12 ;; *) return 1 ;;
+	esac
+	new="$5-$m-$3 $6"
+	t=$(date -u -d "$new" +%s 2>/dev/null) || return 1
+	diff=$((t - $(date +%s)))
+	[ "$diff" -lt 0 ] && diff=$((0 - diff))
+	if [ "$diff" -gt 30 ]; then
+		date -u -s "$new" > /dev/null 2>&1 && log "clock set to $new UTC (was off by ${diff}s)"
+	fi
+	return 0
+}
+cal_loop() {
+	fetched=""; clock_at=0
+	sleep 5
+	while :; do
+		if [ -d "$KD" ]; then
+			now=$(date +%s)
+			if [ $((now - clock_at)) -ge 86400 ] || [ "$now" -lt "$clock_at" ]; then sync_clock && clock_at=$(date +%s); fi
+			i=0; ok=1
+			if [ -f "$DIR/ical_urls" ]; then
+				while read -r u; do
+					[ -n "$u" ] || continue
+					if curl -s -f -L -m 90 -o "$KD/.cal.tmp" "$u" && grep -q 'BEGIN:VCALENDAR' "$KD/.cal.tmp"; then
+						mv -f "$KD/.cal.tmp" "$KD/cal$i.ics"
+					else
+						ok=0
+					fi
+					i=$((i + 1))
+				done < "$DIR/ical_urls"
+			fi
+			rm -f "$KD/.cal.tmp"
+			j=$i
+			while [ -f "$KD/cal$j.ics" ]; do rm -f "$KD/cal$j.ics"; j=$((j + 1)); done
+			[ "$ok" = 1 ] && [ "$i" -gt 0 ] && fetched=$(date +%s)
+			. "$DIR/config"
+			{
+				echo "n=$i"
+				echo "ok=$ok"
+				echo "checked=$(date +%s)"
+				echo "fetched=$fetched"
+				echo "batt=$(lipc-get-prop com.lab126.powerd battLevel 2>/dev/null)"
+				echo "pc=${KR_URL:-${KR_URLS%% *}}"
+			} > "$KD/.status.tmp"
+			mv -f "$KD/.status.tmp" "$KD/status.txt"
+		fi
+		sleep 300
+	done
 }
 
 # Home button -> dashboard: whenever the Kindle's Home (library) comes to the front, open the
@@ -169,7 +232,7 @@ open_dash() {
 # The allowance also ends as soon as the user goes somewhere else (e.g. Settings, a book) and comes
 # back to Home: that is the Home button, which should show the dashboard again.
 home_watch() {
-	left=0
+	left=0; sent=0
 	while :; do
 		a=$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)
 		now=$(date +%s)
@@ -187,10 +250,23 @@ home_watch() {
 		fi
 		if [ "$a" = com.lab126.booklet.home ]; then
 			ok=$(cat "$TMP/last_ok" 2>/dev/null)
-			if [ -z "$until" ] && [ -n "$ok" ] && [ $((now - ok)) -lt 90 ] 2>/dev/null; then
+			if [ -n "$until" ]; then
+				:
+			elif [ $((now - sent)) -lt 9 ]; then
+				# Home pressed again right after the dashboard came up: the user wants the Kindle's own
+				# Home (settings, library). This works without the PC.
+				echo $((now + 600)) > "$TMP/allow_home"
+				left=0
+			elif [ -f "$KD/index.html" ] || { [ -n "$ok" ] && [ $((now - ok)) -lt 90 ]; } 2>/dev/null; then
 				. "$DIR/config"
-				lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=${KR_URL:-${KR_URLS%% *}}/dash" 2>/dev/null
-				sleep 4
+				[ -n "$KR_URL" ] || KR_URL=${KR_URLS%% *}
+				lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=$(dash_url)" 2>/dev/null
+				# Wait until the browser is in front, so a slow start is not taken for a second press.
+				k=0
+				while [ "$k" -lt 15 ] && [ "$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)" = com.lab126.booklet.home ]; do
+					sleep 1; k=$((k + 1))
+				done
+				sent=$(date +%s)
 			fi
 		fi
 		sleep 1
@@ -275,6 +351,11 @@ if [ "${KR_BOOKS:-1}" = 1 ]; then
 	book_loop &
 	echo $! > "$TMP/books.pid"
 fi
+[ -f "$TMP/cal.pid" ] && kill "$(cat "$TMP/cal.pid")" 2>/dev/null
+cal_loop &
+echo $! > "$TMP/cal.pid"
+# The dashboard no longer waits for the PC.
+(sleep 20; open_dash) &
 # Keep the device awake (like ~ds) so it stays reachable over Wi-Fi.
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 FAIL=0
@@ -284,7 +365,6 @@ while :; do
 	if get "$KR_URL/kr/poll?agent=$ID&v=$AGENT_VER&get=$GETM&post=$POSTM&batt=$BATT" "$TMP/cmds" 40; then
 		FAIL=0
 		date +%s > "$TMP/last_ok"
-		open_dash
 		while read -r cid cmd a1 a2; do
 			case "$cmd" in
 				shot) shot "$cid" "$a1" ;;

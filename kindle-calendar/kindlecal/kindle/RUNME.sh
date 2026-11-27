@@ -8,6 +8,8 @@ eips 1 1 "kremote: installing...                   "
 {
 	echo "== $(date) install (uid $(id -u))"
 	mkdir -p "$DST" && cp -f "$SRC/agent.sh" "$SRC/config" "$DST/" && chmod 755 "$DST/agent.sh"
+	# iCal addresses for the standalone dashboard: kept off the USB-visible storage.
+	if [ -f "$SRC/ical_urls" ]; then tr -d '\r' < "$SRC/ical_urls" > "$DST/ical_urls" && rm -f "$SRC/ical_urls"; fi
 	mntroot rw
 	cp -f "$SRC/kremote.conf" /etc/upstart/kremote.conf && chmod 644 /etc/upstart/kremote.conf
 	mntroot ro

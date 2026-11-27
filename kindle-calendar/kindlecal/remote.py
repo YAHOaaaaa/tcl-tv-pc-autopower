@@ -484,6 +484,14 @@ def deploy(target: str, url: str) -> list[str]:
     with open(os.path.join(target, "RUNME.sh"), "wb") as f:
         f.write(data)
     written.append(os.path.join(target, "RUNME.sh"))
+    # The standalone dashboard (runs in the Kindle's browser without this PC).
+    os.makedirs(os.path.join(target, "kdash"), exist_ok=True)
+    for name in os.listdir(os.path.join(KINDLE_DIR, "kdash")):
+        with open(os.path.join(KINDLE_DIR, "kdash", name), "rb") as f:
+            data = f.read().replace(b"\r\n", b"\n")
+        with open(os.path.join(target, "kdash", name), "wb") as f:
+            f.write(data)
+        written.append(os.path.join(target, "kdash", name))
     return written
 
 
