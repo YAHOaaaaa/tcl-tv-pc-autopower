@@ -13,6 +13,7 @@ import json
 import logging
 import os
 import re
+import time
 
 from PIL import Image, ImageFilter
 
@@ -178,6 +179,9 @@ def update_shelf(source: str, shelf: str) -> list[str]:
         shots = sorted(os.path.join(pages_dir, n) for n in os.listdir(pages_dir) if n.lower().endswith(".png"))
         if not shots:
             continue
+        # A book taken again stays listed in 本の一覧.txt: wait until no page has been written for a while.
+        if time.time() - max(os.path.getmtime(p) for p in shots) < 120:
+            continue
         sig = _signature(shots)
         state = os.path.join(state_dir, f"{asin}.json")
         out_pdf = os.path.join(shelf, f"{asin}.pdf")
@@ -250,8 +254,6 @@ class Shelf:
         self.shelf = config.get("books_shelf") or default_shelf()
 
     def run(self) -> None:
-        import time
-
         time.sleep(20)
         while True:
             try:
