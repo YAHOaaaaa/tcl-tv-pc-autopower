@@ -11,7 +11,7 @@
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # the dashboard is the first screen after power-on (KR_BOOT_DASH=0 turns it off, see boot_default),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=18
+AGENT_VER=19
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -454,6 +454,19 @@ boot_confirm() {
 	done
 	log "boot screen: dashboard page not seen after this start"
 }
+# The front light. At the lowest setting (0) the Kindle still drives the LEDs at hardware level 1, a
+# faint glow. While the setting is 0, the driver is told 0 as well: really off. Any other setting
+# (the light bulb in the top bar) is left alone. KR_LIGHT_OFF=0 turns this off.
+FL=/sys/devices/system/fl_tps6116x/fl_tps6116x0/fl_intensity
+light_loop() {
+	[ -w "$FL" ] || return 0
+	while :; do
+		if [ "$(lipc-get-prop com.lab126.powerd flIntensity 2>/dev/null)" = 0 ]; then
+			case "$(cat "$FL" 2>/dev/null)" in *"= 0") ;; *) echo 0 > "$FL" 2>/dev/null ;; esac
+		fi
+		sleep 15
+	done
+}
 open_book() {
 	case "$1" in '' | *[!0-9a-fA-F-]*) return 0 ;; esac
 	loc=$(sqlite3 /var/local/cc.db "select p_location from Entries where p_uuid='$1' limit 1;" 2>/dev/null)
@@ -692,6 +705,11 @@ echo $! > "$TMP/confirm.pid"
 cal_loop &
 echo $! > "$TMP/cal.pid"
 open_dash &
+[ -f "$TMP/light.pid" ] && kill "$(cat "$TMP/light.pid")" 2>/dev/null
+if [ "${KR_LIGHT_OFF:-1}" = 1 ]; then
+	light_loop &
+	echo $! > "$TMP/light.pid"
+fi
 # Keep the device awake (like ~ds) so it stays reachable over Wi-Fi.
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 FAIL=0
