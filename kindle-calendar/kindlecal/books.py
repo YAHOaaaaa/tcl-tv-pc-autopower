@@ -263,14 +263,166 @@ class Shelf:
             time.sleep(INTERVAL)
 
 
+# --- the Kindle's own bookshelf page (/shelf) ---------------------------------------------------
+
+KINDLE_BOOKS = "/mnt/us/documents/pc-books"
+SHELF_PER_PAGE = 5
+
+SHELF_PAGE = """<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本棚</title>
+<style>
+html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: sans-serif; }
+body { position: relative; height: 897px; overflow: hidden; }
+a { color: #000; text-decoration: none; }
+/* The Kindle browser injects a:-webkit-any-link { text-decoration: underline !important } */
+a.row:-webkit-any-link, a.btn:-webkit-any-link, a#back:-webkit-any-link { text-decoration: none !important; }
+#top { height: 66px; border-bottom: 3px solid #000; position: relative; }
+#top h1 { margin: 0; font-size: 32px; line-height: 66px; text-align: center; }
+#back { position: absolute; left: 10px; top: 9px; height: 44px; line-height: 44px; padding: 0 14px;
+        font-size: 24px; border: 2px solid #000; border-radius: 8px; }
+.row { display: block; position: relative; height: 146px; border-bottom: 1px solid #888; }
+.row img, .row .noimg { position: absolute; left: 16px; top: 8px; width: 96px; height: 130px; border: 1px solid #000; }
+.row .t { position: absolute; left: 128px; right: 16px; top: 12px; font-size: 27px; line-height: 35px;
+          height: 105px; overflow: hidden; }
+.row .a { position: absolute; left: 128px; right: 16px; bottom: 8px; font-size: 20px; color: #444;
+          white-space: nowrap; overflow: hidden; }
+#nav { position: absolute; left: 0; right: 0; bottom: 0; height: 92px; border-top: 3px solid #000; }
+#nav .btn { position: absolute; top: 12px; width: 230px; height: 62px; line-height: 62px; text-align: center;
+            font-size: 30px; border: 3px solid #000; border-radius: 12px; }
+#prev { left: 14px; } #next { right: 14px; }
+#nav .off { border-color: #bbb; color: #bbb; }
+#pg { position: absolute; left: 250px; right: 250px; top: 12px; line-height: 62px; text-align: center; font-size: 28px; }
+.on, .on .t, .on .a { background: #000; color: #fff; }
+.msg { font-size: 28px; line-height: 44px; margin: 40px 28px; }
+</style></head><body>
+<div id="top"><a id="back" href="/dash" onclick="return tap(this)">◀ 戻る</a><h1>本棚</h1></div>
+%(body)s
+<script>
+// E Ink shows no animation: turn the touched button black at once, then go.
+function tap(el) {
+  el.className += " on";
+  var h = el.getAttribute("href");
+  setTimeout(function () { location.href = h; }, 120);
+  return false;
+}
+</script>
+</body></html>
+"""
+
+
+def _esc(s: str) -> str:
+    import html
+
+    return html.escape(s, quote=True)
+
+
+def shelf_items(shelf: Shelf) -> list[dict]:
+    rows = shelf_index(shelf.shelf) or []
+    items = []
+    for fid, size, mtime, kname, path in rows:
+        base = os.path.splitext(os.path.basename(path))[0]
+        title, author = os.path.splitext(kname)[0], ""
+        meta_path = os.path.join(shelf.source, base, "metadata.json")
+        if re.fullmatch(r"[A-Z0-9]{10}", base) and os.path.exists(meta_path):
+            try:
+                with open(meta_path, encoding="utf-8") as f:
+                    meta = json.load(f).get("meta") or {}
+                author = "、".join(meta.get("authorList") or [])
+            except (OSError, ValueError):
+                pass
+        items.append({"id": fid, "title": title, "author": author, "kname": kname, "asin": base})
+    items.sort(key=lambda it: it["title"])
+    return items
+
+
+def shelf_page(shelf: Shelf, page: int) -> str:
+    items = shelf_items(shelf)
+    pages = max((len(items) + SHELF_PER_PAGE - 1) // SHELF_PER_PAGE, 1)
+    page = min(max(page, 1), pages)
+    rows = []
+    for it in items[(page - 1) * SHELF_PER_PAGE: page * SHELF_PER_PAGE]:
+        cover = f'<img src="/shelf/cover/{it["id"]}.png" alt="">'
+        rows.append(f'<a class="row" href="/shelf/open?id={it["id"]}" onclick="return tap(this)">{cover}'
+                    f'<div class="t">{_esc(it["title"])}</div><div class="a">{_esc(it["author"])}</div></a>')
+    if not items:
+        rows.append('<p class="msg">本棚に本がありません。<br>PC の「Documents\\Kindle本棚」に入れると、'
+                    '10 分以内にここに出ます。</p>')
+    prev = (f'<a id="prev" class="btn" href="/shelf?p={page - 1}" onclick="return tap(this)">◀ 前へ</a>'
+            if page > 1 else '<span id="prev" class="btn off">◀ 前へ</span>')
+    nxt = (f'<a id="next" class="btn" href="/shelf?p={page + 1}" onclick="return tap(this)">次へ ▶</a>'
+           if page < pages else '<span id="next" class="btn off">次へ ▶</span>')
+    nav = f'<div id="nav">{prev}<div id="pg">{page} / {pages}</div>{nxt}</div>'
+    return SHELF_PAGE % {"body": "".join(rows) + nav}
+
+
+def cover_png(shelf: Shelf, asin: str) -> bytes | None:
+    """Small cover (the first page of the book), cached."""
+    cache = shelf.__dict__.setdefault("_covers", {})
+    if asin in cache:
+        return cache[asin]
+    png = None
+    pages_dir = os.path.join(shelf.source, asin, "pages")
+    try:
+        with open(os.path.join(shelf.source, asin, "metadata.json"), encoding="utf-8") as f:
+            rtl = (json.load(f).get("meta") or {}).get("progressionDirection") == "rtl"
+        first = sorted(n for n in os.listdir(pages_dir) if n.lower().endswith(".png"))[0]
+        page = _fit(split_pages(os.path.join(pages_dir, first), rtl)[0])
+        import io
+
+        buf = io.BytesIO()
+        page.resize((96, 130), Image.LANCZOS).save(buf, "PNG", optimize=True)
+        png = buf.getvalue()
+    except (OSError, ValueError, IndexError):
+        png = None
+    cache[asin] = png
+    return png
+
+
+def open_script(kname: str) -> str:
+    """Shell script for the agent: open a book of documents/pc-books in the Kindle reader."""
+    from urllib.parse import quote
+
+    uri = "app://com.lab126.booklet.reader" + quote(f"{KINDLE_BOOKS}/{kname}", safe="/")
+    return f"lipc-set-prop com.lab126.appmgrd start '{uri}'\n"
+
+
 def handle(handler, method: str, path: str) -> bool:
-    """GET /books/index and /books/file/<id>, for this PC and the Kindle agent only."""
-    if not path.startswith("/books/"):
+    """/books/* (the agent's sync) and /shelf* (the bookshelf page), for this PC and the Kindle only."""
+    if not (path.startswith("/books/") or path == "/shelf" or path.startswith("/shelf/")):
         return False
     app = handler.app
     ip = handler.client_address[0]
     if not (handler._is_local() or ip == app.remote.agent.get("ip")):
         handler._send(403, b"forbidden", "text/plain")
+        return True
+    if path.startswith("/shelf"):
+        import urllib.parse
+
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(handler.path.partition("?")[2]).items()}
+        if path == "/shelf":
+            page = int(q["p"]) if q.get("p", "").isdigit() else 1
+            handler._send(200, shelf_page(app.shelf, page).encode("utf-8"), "text/html; charset=utf-8")
+        elif path.startswith("/shelf/cover/"):
+            fid = path.rsplit("/", 1)[1].split(".")[0]
+            it = next((i for i in shelf_items(app.shelf) if i["id"] == fid), None)
+            png = cover_png(app.shelf, it["asin"]) if it else None
+            if png:
+                handler._send(200, png, "image/png", "max-age=86400")
+            else:
+                handler._send(404, b"", "image/png")
+        elif path == "/shelf/open":
+            it = next((i for i in shelf_items(app.shelf) if i["id"] == q.get("id")), None)
+            if it and time.time() - (app.remote.agent.get("seen") or 0) < 90:
+                app.remote.enqueue("sh", open_script(it["kname"]).encode("utf-8"))
+                body = f'<p class="msg">『{_esc(it["title"])}』を開いています…</p>'
+            elif it:
+                body = '<p class="msg">Kindle リモートが PC につながっていないため、本を開けません。</p>'
+            else:
+                body = '<p class="msg">その本は本棚にありません。</p>'
+            handler._send(200, (SHELF_PAGE % {"body": body}).encode("utf-8"), "text/html; charset=utf-8")
+        else:
+            handler._send(404, b"not found", "text/plain")
         return True
     rows = shelf_index(app.shelf.shelf)
     if rows is None:
