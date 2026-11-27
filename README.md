@@ -127,6 +127,10 @@ powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
 - TCL のテレビ（MediaTek 系）のログ文字列（`VCodecHdmi` の `signalChangeHandler`、`TvPassThroughSession` の `SignalLock`）に依存しています。ファームウェアが変わると動かなくなる可能性があります。
 - 入力の切り替えには `com.tcl.tvinput/.TvPassThroughService/HW<id>` を使っています。他社のテレビでは ID が異なります。
 
+## 同梱：Kindle カレンダー
+
+[`kindle-calendar/`](kindle-calendar/README.md) は、この PC で Google カレンダーを読み、初代 Kindle Paperwhite のブラウザに卓上カレンダーとして表示するツールです。テレビの自動電源とは独立していて、別々にインストールできます。
+
 ## ライセンス
 
 MIT
