@@ -11,7 +11,7 @@
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # the dashboard is the first screen after power-on (KR_BOOT_DASH=0 turns it off, see boot_default),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=21
+AGENT_VER=22
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -484,22 +484,26 @@ light_loop() {
 	done
 }
 # Rain radar for the dashboard's 雨雲 view: the Japan Meteorological Agency's nowcast tiles (observed and
-# forecast rain, new every 5 minutes) over the pale base map of the Geospatial Information Authority of
-# Japan (both free to use with the source shown, which the page does). Fetched only while the view is
-# open: the page sends "radar" when it opens it and again while it stays, which renews $TMP/radar.want.
-# Each set goes into a new directory and the list radar/now.txt is written last, so the page never
-# sees half a set. Both sites are https only, and this firmware's certificate store is too old for
-# them: curl gets the CA bundle $DIR/cacert.pem (copied from Git for Windows by the installer).
+# forecast rain) over the pale base map of the Geospatial Information Authority of Japan (both free to
+# use with the source shown, which the page does). The page plays them like a film: one frame every 10
+# minutes from an hour ago to an hour ahead. Fetched only while the view is open: the page sends
+# "radar" when it opens it and again while it stays, which renews $TMP/radar.want.
+# A frame is a directory radar/f/<basetime>_<validtime>, with the file "ok" once it is complete (the
+# frames of the past never change and are kept from one set to the next). The list radar/now.txt is
+# written last, so the page never sees half a set. All tiles of a set come over one connection
+# (curl -K): a connection per tile would take a minute. Both sites are https only, and this firmware's
+# certificate store is too old for them: curl gets the CA bundle $DIR/cacert.pem (a copy of the one
+# that comes with Git for Windows).
 RD=$KD/radar
 CA=$DIR/cacert.pem
-RZ=8; RW=702; RH=568  # zoom and the size of the map on the page (z8: about 330 km across)
+RZ=8; RW=702; RH=536  # zoom and the size of the map on the page (z8: about 330 km across)
 JMA=https://www.jma.go.jp/bosai/jmatile/data/nowc
 rget() { curl -s -f -m 30 --cacert "$CA" -o "$2.part" "$1" && mv -f "$2.part" "$2"; }
 radar_state() { mkdir -p "$RD"; printf 'at=%s\nerr=%s\n' "$(date +%s)" "$1" > "$RD/.state.tmp" && mv -f "$RD/.state.tmp" "$RD/state.txt"; }
 utc_fmt() { date -u -d "@$1" +%Y%m%d%H%M%S; }
 utc_sec() { date -u -d "$(echo "$1" | sed 's/\(....\)\(..\)\(..\)\(..\)\(..\)\(..\)/\1-\2-\3 \4:\5:\6/')" +%s; }
 radar_get() {
-	mkdir -p "$RD"
+	mkdir -p "$RD/f"
 	[ -f "$CA" ] || { radar_state "証明書のファイルがありません"; return 1; }
 	. "$DIR/config"
 	w=${KR_WEATHER:-35.68,139.77}; [ "$w" = 0 ] && w=35.68,139.77
@@ -508,35 +512,55 @@ radar_get() {
 		l = int(cx - W / 2); t = int(cy - H / 2); x0 = int(l / 256); y0 = int(t / 256);
 		print x0, y0, int((l + W - 1) / 256) - x0 + 1, int((t + H - 1) / 256) - y0 + 1, l - x0 * 256, t - y0 * 256 }')
 	[ $# = 6 ] || { radar_state "位置の計算に失敗しました"; return 1; }
-	x0=$1; y0=$2; nx=$3; ny=$4; ox=$5; oy=$6; loc="$RZ,$x0,$y0,$nx,$ny"
+	x0=$1; y0=$2; nx=$3; ny=$4; ox=$5; oy=$6; loc="$RZ,$x0,$y0,$nx,$ny,$ox,$oy"
 	# the base map does not change: fetched once per place
 	mkdir -p "$RD/base$RZ"
 	y=$y0; while [ $y -lt $((y0 + ny)) ]; do x=$x0; while [ $x -lt $((x0 + nx)) ]; do
 		[ -s "$RD/base$RZ/${x}_$y.png" ] || rget "https://cyberjapandata.gsi.go.jp/xyz/pale/$RZ/$x/$y.png" "$RD/base$RZ/${x}_$y.png" ||
 			{ radar_state "地図を取得できませんでした"; return 1; }
 	x=$((x + 1)); done; y=$((y + 1)); done
-	# the newest observation, and the forecasts made from it
-	rget "$JMA/targetTimes_N1.json" "$RD/.n1" && rget "$JMA/targetTimes_N2.json" "$RD/.n2" || { radar_state "気象庁につながりません"; return 1; }
-	bt=$(sed -n 's/.*"basetime": "\([0-9]*\)", "validtime": "\([0-9]*\)".*/\1/p' "$RD/.n1" | head -n 1)
-	# the forecasts may be a step behind the observation: they go from their own newest time
-	b2=$(sed -n 's/.*"basetime": "\([0-9]*\)", "validtime": "\([0-9]*\)".*/\1/p' "$RD/.n2" | head -n 1)
-	[ -n "$bt" ] && [ -n "$b2" ] || { radar_state "雨雲の時刻が読めません"; return 1; }
-	if [ -f "$RD/now.txt" ] && grep -q "^bt=$bt\$" "$RD/now.txt" && grep -q "^b2=$b2\$" "$RD/now.txt" && grep -q "^loc=$loc\$" "$RD/now.txt"; then radar_state ""; return 0; fi
-	e=$(utc_sec "$bt"); e2=$(utc_sec "$b2"); set=s$bt-$b2; rm -rf "$RD/$set"; frames=""
-	for off in -60 -30 0 30 60; do
-		if [ "$off" -le 0 ]; then vt=$(utc_fmt $((e + off * 60))); b=$vt; grep -q "\"basetime\": \"$vt\", \"validtime\": \"$vt\"" "$RD/.n1" || continue
-		else vt=$(utc_fmt $((e2 + off * 60))); b=$b2; grep -q "\"basetime\": \"$b2\", \"validtime\": \"$vt\"" "$RD/.n2" || continue; fi
-		mkdir -p "$RD/$set/$vt"
-		y=$y0; while [ $y -lt $((y0 + ny)) ]; do x=$x0; while [ $x -lt $((x0 + nx)) ]; do
-			rget "$JMA/$b/none/$vt/surf/hrpns/$RZ/$x/$y.png" "$RD/$set/$vt/${x}_$y.png" || { rm -rf "$RD/$set"; radar_state "雨雲を取得できませんでした"; return 1; }
-		x=$((x + 1)); done; y=$((y + 1)); done
+	# the newest observation; the forecasts may be a step behind it and have their own newest time
+	rm -f "$RD/.n1" "$RD/.n2"
+	curl -s -f -m 40 --cacert "$CA" -o "$RD/.n1" "$JMA/targetTimes_N1.json" -o "$RD/.n2" "$JMA/targetTimes_N2.json"
+	bt=$(sed -n 's/.*"basetime": "\([0-9]*\)", "validtime": "\([0-9]*\)".*/\1/p' "$RD/.n1" 2>/dev/null | head -n 1)
+	b2=$(sed -n 's/.*"basetime": "\([0-9]*\)", "validtime": "\([0-9]*\)".*/\1/p' "$RD/.n2" 2>/dev/null | head -n 1)
+	[ -n "$bt" ] && [ -n "$b2" ] || { radar_state "気象庁につながりません"; return 1; }
+	if [ -f "$RD/now.txt" ] && grep -q '^v=2$' "$RD/now.txt" && grep -q "^bt=$bt\$" "$RD/now.txt" && grep -q "^b2=$b2\$" "$RD/now.txt" &&
+		grep -q "^loc=$loc\$" "$RD/now.txt"; then radar_state ""; return 0; fi
+	e=$(utc_sec "$bt"); frames=""; todo=""; : > "$RD/.cfg"
+	for off in -60 -50 -40 -30 -20 -10 0 10 20 30 40 50 60; do
+		vt=$(utc_fmt $((e + off * 60)))
+		if [ "$off" -le 0 ]; then b=$vt; grep -q "\"basetime\": \"$vt\", \"validtime\": \"$vt\"" "$RD/.n1" || continue
+		else b=$b2; grep -q "\"basetime\": \"$b2\", \"validtime\": \"$vt\"" "$RD/.n2" || continue; fi
+		d=${b}_$vt
 		frames="$frames
-f=$off $vt"
+f=$off $vt $d"
+		[ -f "$RD/f/$d/ok" ] && continue
+		rm -rf "$RD/f/$d"; mkdir -p "$RD/f/$d"; todo="$todo $d"
+		y=$y0; while [ $y -lt $((y0 + ny)) ]; do x=$x0; while [ $x -lt $((x0 + nx)) ]; do
+			printf 'url = "%s"\noutput = "%s"\n' "$JMA/$b/none/$vt/surf/hrpns/$RZ/$x/$y.png" "$RD/f/$d/${x}_$y.png" >> "$RD/.cfg"
+		x=$((x + 1)); done; y=$((y + 1)); done
 	done
-	[ -n "$frames" ] || { rm -rf "$RD/$set"; radar_state "雨雲の時刻が読めません"; return 1; }
-	printf 'bt=%s\nb2=%s\nloc=%s\nz=%s\nx0=%s\ny0=%s\nnx=%s\nny=%s\nox=%s\noy=%s\ndir=%s%s\n' "$bt" "$b2" "$loc" $RZ $x0 $y0 $nx $ny $ox $oy "$set" "$frames" > "$RD/.now.tmp"
+	[ -n "$frames" ] || { radar_state "雨雲の時刻が読めません"; return 1; }
+	[ -s "$RD/.cfg" ] && curl -s -f -m 150 --cacert "$CA" -K "$RD/.cfg"
+	rm -f "$RD/.cfg"
+	for d in $todo; do  # every tile must be there; one more try for a missing one
+		y=$y0; while [ $y -lt $((y0 + ny)) ]; do x=$x0; while [ $x -lt $((x0 + nx)) ]; do
+			[ -s "$RD/f/$d/${x}_$y.png" ] || rget "$JMA/${d%%_*}/none/${d##*_}/surf/hrpns/$RZ/$x/$y.png" "$RD/f/$d/${x}_$y.png" ||
+				{ rm -rf "$RD/f/$d"; radar_state "雨雲を取得できませんでした"; return 1; }
+		x=$((x + 1)); done; y=$((y + 1)); done
+		: > "$RD/f/$d/ok"
+	done
+	old=$(sed -n 's/^f=[^ ]* [^ ]* //p' "$RD/now.txt" 2>/dev/null)
+	printf 'v=2\nbt=%s\nb2=%s\nloc=%s\nz=%s\nx0=%s\ny0=%s\nnx=%s\nny=%s\nox=%s\noy=%s%s\n' "$bt" "$b2" "$loc" $RZ $x0 $y0 $nx $ny $ox $oy "$frames" > "$RD/.now.tmp"
 	mv -f "$RD/.now.tmp" "$RD/now.txt"
-	for d in "$RD"/s*; do [ "$d" = "$RD/$set" ] || rm -rf "$d"; done
+	# frames of neither this list nor the one before it (a page may still be showing that one) go
+	keep=" $(echo $old) $(sed -n 's/^f=[^ ]* [^ ]* //p' "$RD/now.txt" | tr '\n' ' ')"
+	for p in "$RD"/f/*; do
+		[ -d "$p" ] || continue
+		case "$keep" in *" ${p##*/} "*) ;; *) rm -rf "$p" ;; esac
+	done
+	rm -rf "$RD"/s[0-9]*  # the layout of agent v21
 	radar_state ""
 }
 radar_fetch() {
@@ -545,7 +569,7 @@ radar_fetch() {
 		rm -rf "$TMP/radar.lock"; mkdir "$TMP/radar.lock" 2>/dev/null || return 0
 	fi
 	radar_get
-	rm -f "$RD"/.n1 "$RD"/.n2
+	rm -f "$RD"/.n1 "$RD"/.n2 "$RD"/.cfg
 	rmdir "$TMP/radar.lock"
 }
 radar_loop() {
