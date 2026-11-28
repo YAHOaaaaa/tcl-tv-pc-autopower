@@ -70,13 +70,22 @@ a#rp.off:-webkit-any-link, a#rn.off:-webkit-any-link { color: #bbb; }
 #rmsg span { background: #fff; padding: 6px 14px; border: 2px solid #000; }
 #rs { height: 28px; line-height: 28px; font-size: 18px; color: #444; white-space: nowrap; overflow: hidden; }
 .msg { font-size: 28px; line-height: 46px; margin-top: 30px; }
-#mtitle { font-size: 40px; font-weight: bold; text-align: center; height: 62px; line-height: 62px; }
-table { border-collapse: collapse; width: 100%; table-layout: fixed; }
-th { font-size: 24px; color: #444; height: 36px; border-bottom: 2px solid #000; }
-td { height: 76px; text-align: center; font-size: 36px; font-weight: bold; vertical-align: top; padding-top: 6px; }
-td.red { background: #ddd; }
-td.today { background: #000; color: #fff; }
-td i { display: block; font-style: normal; font-size: 22px; line-height: 16px; }
+/* month view: every cell lists that day's events */
+#mtitle { font-size: 32px; font-weight: bold; text-align: center; height: 46px; line-height: 46px; }
+table { border-collapse: collapse; width: 700px; table-layout: fixed; }
+th { font-size: 20px; line-height: 26px; color: #444; height: 28px; border-bottom: 2px solid #000; }
+td { vertical-align: top; padding: 0; border: 1px solid #aaa; }
+td.out { border-color: #ddd; }
+td.today { border: 3px solid #000; }
+.mc { overflow: hidden; }
+.mh { height: 25px; line-height: 25px; font-size: 13px; color: #444; white-space: nowrap; overflow: hidden; }
+.mh b { font-size: 21px; color: #000; margin: 0 5px 0 4px; }
+td.red .mh { background: #ccc; color: #000; }
+td.today .mh { background: #000; color: #fff; }
+td.today .mh b { color: #fff; }
+td p { margin: 1px 1px 0 1px; padding: 0 1px; background: #e2e2e2; white-space: nowrap; overflow: hidden; }
+td p.mm { background: none; color: #444; text-align: right; }
+td p.w2 { white-space: normal; word-break: break-all; }
 #tiles { position: absolute; left: 28px; right: 28px; top: 776px; height: 78px; }
 .tile { position: absolute; top: 0; width: 162px; height: 72px; line-height: 72px; text-align: center; font-size: 28px;
         font-weight: bold; border: 3px solid #000; border-radius: 14px; }
@@ -429,20 +438,85 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     if (later) { html += '<div class="lt">▼ ' + (h0 + SPAN) + ":00 よりあと " + later + " 件</div>"; }
     return html + "</div>";
   }
+  function dayTitles(b) {  // the titles of one day: all-day events first, then by time
+    var e = b + DAY, a = [], i, j, o, all, w;
+    for (i = 0; i < occ.length; i++) {
+      o = occ[i];
+      if (!overlaps(o, b, e)) { continue; }
+      all = o.allDay || (o.start <= b && o.end >= e);
+      for (j = 0, w = 0; j < o.title.length; j++) { w += o.title.charCodeAt(j) < 0x2000 ? 0.56 : 1; }  // width in full-width letters
+      a.push({ k: all ? -1 : Math.max(o.start, b), t: o.title, w: w });
+    }
+    a.sort(function (x, z) { return x.k - z.k || (x.t < z.t ? -1 : 1); });
+    return a;
+  }
+  // The month with the names of all events in the cells. A week is as tall as its busiest day needs
+  // at one line an event; when the month does not fit, the letters get smaller, and only if the
+  // smallest still does not fit, a day ends with "ほか N". Room that is left goes to the weeks where
+  // names are cut, and inside a cell the free lines go to its long names (up to 3 lines each): a name
+  // is cut at the cell's edge only when there is no room.
   function monthView(now) {
     var d = new Date(now), y = d.getUTCFullYear(), mo = d.getUTCMonth(), n = dim(y, mo), first = new Date(Date.UTC(y, mo, 1)).getUTCDay();
-    var h = '<div id="mtitle">' + y + "年 " + (mo + 1) + "月</div><table><tr>", i, day, c, cls, t, j, has, today = dayStart(now);
-    for (i = 0; i < 7; i++) { h += "<th>" + WD.charAt(i) + "</th>"; }
-    h += "</tr><tr>";
-    for (c = 0; c < first; c++) { h += "<td></td>"; }
-    for (day = 1; day <= n; day++, c++) {
-      if (c && c % 7 == 0) { h += "</tr><tr>"; }
-      t = Date.UTC(y, mo, day); has = false;
-      for (j = 0; j < occ.length && !has; j++) { has = overlaps(occ[j], t, t + DAY); }
-      cls = t == today ? "today" : ((c % 7 == 0 || HOL[ymd(t)]) ? "red" : "");
-      h += '<td class="' + cls + '">' + day + "<i>" + (has ? "●" : "&nbsp;") + "</i></td>";
+    var today = dayStart(now), rows = Math.ceil((first + n) / 7), G = 652 - 46 - 30 - 6, HEAD = 26, MINROW = 44, TEXTW = 94;
+    var SIZES = [[19, 15], [17, 14], [16, 13]], ev = [], lines = [], want = [], r, c, day, i, L, FS, big, extra, t, list, shown, more, hol, cls, hgt, h, s, rem, did, a, av;
+    for (day = 1; day <= n; day++) { ev[day] = dayTitles(Date.UTC(y, mo, day)); }
+    function span(e) { return Math.min(Math.max(Math.ceil(e.w * FS / TEXTW), 1), 3); }  // lines the whole name takes
+    function rowH(r) { return Math.max(MINROW, HEAD + lines[r] * (L + 1) + 4); }
+    function need() { var s = 0, r; for (r = 0; r < rows; r++) { s += rowH(r); } return s; }
+    function measure() {  // lines[r]: one line an event; want[r]: every name in full
+      for (r = 0; r < rows; r++) {
+        lines[r] = 0; want[r] = 0;
+        for (c = 0; c < 7; c++) {
+          day = r * 7 + c - first + 1;
+          if (day < 1 || day > n) { continue; }
+          for (i = 0, s = 0; i < ev[day].length; i++) { s += span(ev[day][i]); }
+          lines[r] = Math.max(lines[r], ev[day].length); want[r] = Math.max(want[r], s);
+        }
+      }
     }
-    return h + "</tr></table>";
+    for (i = 0; i < SIZES.length; i++) { L = SIZES[i][0]; FS = SIZES[i][1]; measure(); if (need() <= G) { break; } }
+    while (need() > G) {  // still too much: the busiest week gives up a line
+      big = 0;
+      for (r = 1; r < rows; r++) { if (lines[r] > lines[big]) { big = r; } }
+      if (lines[big] <= 1) { break; }
+      lines[big]--; want[big] = 0;
+    }
+    for (;;) {  // room left: a line more for the week that misses the most
+      big = -1;
+      for (r = 0; r < rows; r++) { if (want[r] > lines[r] && (big < 0 || want[r] - lines[r] > want[big] - lines[big])) { big = r; } }
+      if (big < 0) { break; }
+      lines[big]++;
+      if (need() > G) { lines[big]--; want[big] = 0; }
+    }
+    extra = Math.max(Math.floor((G - need()) / rows), 0);
+    h = '<div id="mtitle">' + y + "年 " + (mo + 1) + '月</div><table style="font-size:' + FS + "px;line-height:" + L + 'px"><tr>';
+    for (i = 0; i < 7; i++) { h += "<th>" + WD.charAt(i) + "</th>"; }
+    h += "</tr>";
+    for (r = 0; r < rows; r++) {
+      hgt = rowH(r) + extra; av = Math.max(Math.floor((hgt - HEAD - 4) / (L + 1)), lines[r]);  // lines of this week
+      h += "<tr>";
+      for (c = 0; c < 7; c++) {
+        day = r * 7 + c - first + 1;
+        if (day < 1 || day > n) { h += '<td class="out"></td>'; continue; }
+        t = Date.UTC(y, mo, day); hol = HOL[ymd(t)]; list = ev[day];
+        shown = list.length <= av ? list : list.slice(0, Math.max(av - 1, 0)); more = list.length - shown.length;
+        a = []; rem = av - shown.length - (more ? 1 : 0);
+        for (i = 0; i < shown.length; i++) { a[i] = 1; }
+        for (did = true; did && rem > 0;) {  // the free lines, one at a time, to the names that are still cut
+          did = false;
+          for (i = 0; i < shown.length && rem > 0; i++) { if (a[i] < span(shown[i])) { a[i]++; rem--; did = true; } }
+        }
+        cls = t == today ? "today" : ((c == 0 || hol) ? "red" : "");
+        h += '<td class="' + cls + '"><div class="mc" style="height:' + (hgt - 2) + 'px"><div class="mh"><b>' + day + "</b>" + (hol ? esc(hol) : "") + "</div>";
+        for (i = 0; i < shown.length; i++) {
+          h += (a[i] > 1 ? '<p class="w2" style="height:' + (a[i] * L) + 'px">' : "<p>") + esc(shown[i].t) + "</p>";
+        }
+        if (more) { h += '<p class="mm">ほか ' + more + "</p>"; }
+        h += "</div></td>";
+      }
+      h += "</tr>";
+    }
+    return h + "</table>";
   }
   // ------------------------------------------------------- rain radar
   // The agent keeps radar/now.txt (the tile grid and the frames: minutes from now, their time and
