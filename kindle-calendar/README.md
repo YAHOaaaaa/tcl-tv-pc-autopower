@@ -182,6 +182,7 @@ Kindle の画面を PC から見て、クリックでタップできます。Kin
 - この PC からは Kindle で root 権限のコマンドを実行できます。操作の受け付け（`/kr/do` など）はこの PC からだけで、Kindle が使う受け口（`/kr/poll` など）は同じネットワークから届きます。
 - エージェントは Kindle がスリープしないようにします（`~ds` と同じ）。USB で給電しておいてください。
 - ライト：この機種は明るさを一番下（0）にしても、LED がごく弱く光ったままです（ドライバーの値が 1）。明るさが 0 の間は、エージェントがドライバー（`/sys/devices/system/fl_tps6116x/fl_tps6116x0/fl_intensity`）にも 0 を書いて完全に消します（15 秒ごとに確認）。上のバーの電球で明るさを上げれば普通に点きます。止めるときは config に `KR_LIGHT_OFF=0`。
+- 上のバーの時計が 9 時間遅れる（UTC のまま）とき：Amazon に登録していない Kindle は、タイムゾーンのファイル `/var/local/system/tz`（`/etc/localtime` の行き先）がありません。Kindle の `zic` で日本時間のファイルを作って置きます：`echo "Zone Asia/Tokyo 9:00 - JST" > /tmp/src; zic -d /tmp/zi /tmp/src; cp /tmp/zi/Asia/Tokyo /var/local/system/tz` のあと再起動。時計そのもの（UTC）は変えないので、設定画面で時刻を合わせ直す必要はありません。元に戻すときはこのファイルを消すだけです。
 - 起動のあと、ダッシュボードが前に出ていなければ 1 回開きます。止めるときは Kindle の `/var/local/kremote/config` に `KR_OPEN_DASH=0` を足します。
 - やめるとき：まず `/var/local/kremote/config` に `KR_HOME_DASH=0` を足して Kindle を再起動します（ホームボタン・最初の画面・見張りのジョブが純正に戻ります）。そのあと `action=sh` で `mntroot rw; rm -f /etc/upstart/kremote.conf /etc/upstart/kdash-guard.conf; mntroot ro; rm -rf /var/local/kremote` を実行し、もう一度再起動します。
 
