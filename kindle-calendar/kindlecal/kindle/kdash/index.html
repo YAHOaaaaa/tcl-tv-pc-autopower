@@ -3,8 +3,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ダッシュボード</title>
 <!-- Standalone dashboard: runs in the Kindle's own browser from file:///mnt/us/kdash/index.html.
-     The agent (agent.sh) fetches the iCal feeds into cal0.ics, cal1.ics ... and writes status.txt;
-     this page parses them (recurring events included) and draws everything. No PC needed.
+     The agent (agent.sh) fetches the iCal feeds into cal0.ics, cal1.ics ..., the hourly weather into
+     weather.json, and writes status.txt; this page parses them (recurring events included) and draws
+     everything. No PC needed.
      Old WebKit: ES5 only. -->
 <style>
 html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: sans-serif; }
@@ -12,20 +13,37 @@ body { position: relative; width: 758px; height: 897px; overflow: hidden; }
 /* The Kindle browser injects a:-webkit-any-link { text-decoration: underline !important } */
 a.tile:-webkit-any-link { color: #000; text-decoration: none !important; }
 a.tile.on:-webkit-any-link { color: #fff; }
-#clock { position: absolute; left: 22px; top: 0; font-size: 170px; line-height: 196px; font-weight: bold; letter-spacing: -3px; }
-#date { position: absolute; right: 28px; top: 36px; font-size: 46px; font-weight: bold; }
-#wday { position: absolute; right: 28px; top: 98px; font-size: 32px; color: #444; }
-#hol { position: absolute; right: 28px; top: 146px; font-size: 24px; color: #444; }
-#rule { position: absolute; left: 28px; right: 28px; top: 196px; border-top: 3px solid #000; }
-#main { position: absolute; left: 6px; right: 28px; top: 202px; height: 566px; overflow: hidden; padding-left: 22px; }
-.sec { font-size: 30px; font-weight: bold; height: 46px; line-height: 46px; border-bottom: 2px solid #ccc; margin-top: 6px; }
-.sec span { font-size: 25px; font-weight: normal; color: #444; margin-left: 12px; }
-.ev { height: 52px; line-height: 52px; font-size: 31px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ev b { display: inline-block; width: 108px; text-align: right; margin-right: 16px; }
-.past { color: #888; }
-.now { border-left: 10px solid #000; margin-left: -18px; padding-left: 8px; }
-.none { color: #888; padding-left: 8px; }
-.more { color: #444; font-size: 24px; padding-left: 124px; }
+#clock { position: absolute; left: 24px; top: 0; font-size: 100px; line-height: 110px; font-weight: bold; letter-spacing: -2px; }
+#date { position: absolute; right: 28px; top: 14px; font-size: 40px; line-height: 50px; font-weight: bold; }
+#hol { position: absolute; right: 28px; top: 68px; font-size: 24px; line-height: 30px; color: #444; }
+#rule { position: absolute; left: 28px; right: 28px; top: 110px; border-top: 3px solid #000; }
+#main { position: absolute; left: 6px; right: 28px; top: 116px; height: 652px; overflow: hidden; padding-left: 22px; }
+/* day view: a time axis (the hour, that hour's weather, the events as boxes) */
+#ad, #tm { height: 36px; line-height: 36px; font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ad b, #tm b { margin-right: 14px; }
+#tm { position: absolute; left: 22px; right: 0; bottom: 0; border-top: 2px solid #ccc; }
+#tm span { color: #666; }
+#tl { position: relative; overflow: hidden; }
+#tl div { position: absolute; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.hl { left: 0; width: 60px; height: 26px; line-height: 26px; font-size: 22px; font-weight: bold; text-align: right; }
+.gl { left: 154px; right: 0; height: 0; border-top: 1px solid #aaa; }
+.wx { left: 66px; width: 86px; height: 26px; line-height: 26px; font-size: 22px; white-space: nowrap; }
+.wx i { display: inline-block; width: 26px; height: 26px; line-height: 24px; font-size: 19px; font-style: normal; text-align: center;
+        margin-right: 5px; border: 1px solid #000; -webkit-box-sizing: border-box; box-sizing: border-box; vertical-align: top; }
+.wx i.c { background: #bbb; }
+.wx i.r { background: #000; color: #fff; }
+.wx i.f { border-style: dashed; }
+.wp { left: 66px; width: 86px; height: 18px; line-height: 18px; font-size: 16px; white-space: nowrap; }
+.bx { border: 2px solid #000; background: #e4e4e4; padding: 1px 8px 0 8px; overflow: hidden; font-size: 24px; line-height: 28px; font-weight: bold; }
+.bx i { display: block; font-style: normal; font-weight: normal; font-size: 18px; line-height: 22px; }
+.bx span { display: block; overflow: hidden; }  /* whole lines only */
+.bx.one { white-space: nowrap; text-overflow: ellipsis; font-size: 22px; padding-top: 0; }
+.bx.one i { display: inline; margin-right: 10px; }
+.bx.past { border-color: #999; background: #fff; color: #888; }
+.bx.cur { border-width: 4px; padding-left: 6px; }
+.nl { left: 146px; right: 0; height: 0; border-top: 3px solid #000; }
+.nd { left: 140px; width: 13px; height: 13px; background: #000; border-radius: 7px; }
+.lt { right: 0; bottom: 0; height: 26px; line-height: 24px; padding: 0 8px; font-size: 18px; background: #fff; border: 1px solid #000; }
 .msg { font-size: 28px; line-height: 46px; margin-top: 30px; }
 #mtitle { font-size: 40px; font-weight: bold; text-align: center; height: 62px; line-height: 62px; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -65,7 +83,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
 </style>
 <script src="holidays.js"></script>
 </head><body>
-<div id="clock">--:--</div><div id="date"></div><div id="wday"></div><div id="hol"></div><div id="rule"></div>
+<div id="clock">--:--</div><div id="date"></div><div id="hol"></div><div id="rule"></div>
 <div id="main"></div>
 <div id="tiles">
 <a class="tile" id="t1" style="left:0" href="#">カレンダー</a>
@@ -82,6 +100,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   var HOL = window.HOLIDAYS || {};
   var icsText = null, events = [], overrides = {}, st = {}, view = "day";
   var occ = [], occKey = "", lastMin = "", lastMain = "", lastHour = -1, loadedAt = new Date().getTime();
+  var wx = {}, wxText = "";  // hourly weather: "2026-11-28T09" -> { t: degrees, c: WMO code, p: rain % }
   var ready = false;  // the first refresh() has finished; until then nothing is known about the schedule
 
   function $(id) { return document.getElementById(id); }
@@ -320,28 +339,75 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   }
 
   // ------------------------------------------------------------ drawing
-  function section(name, day, items, rows) {
-    var d = new Date(day), h, i, it, shown, cls, hol = HOL[ymd(day)];
-    h = '<div class="sec">' + name + "<span>" + (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "（" + WD.charAt(d.getUTCDay()) + "）" + (hol ? "　" + esc(hol) : "") + "</span></div>";
-    if (!items.length) { return h + '<div class="ev none">予定なし</div>'; }
-    shown = items.length <= rows ? items : items.slice(0, Math.max(rows - 1, 0));
-    for (i = 0; i < shown.length; i++) {
-      it = shown[i];
-      cls = it.state == "past" ? " past" : (it.state == "now" && it.label != "終日" ? " now" : "");
-      h += '<div class="ev' + cls + '"><b>' + it.label + "</b>" + esc(it.title) + "</div>";
-    }
-    if (items.length > shown.length) { h += '<div class="ev more">ほか ' + (items.length - shown.length) + " 件</div>"; }
-    return h;
+  function wxTag(c) {  // WMO weather code -> [class, one character]
+    if (c == null) { return null; }
+    if (c <= 2) { return ["", "晴"]; }
+    if (c == 3) { return ["c", "曇"]; }
+    if (c == 45 || c == 48) { return ["f", "霧"]; }
+    if ((c >= 71 && c <= 77) || c == 85 || c == 86) { return ["r", "雪"]; }
+    if (c >= 95) { return ["r", "雷"]; }
+    return ["r", "雨"];
   }
+  function oneLine(items) {  // "10:00 title　ほか N 件" for the line about tomorrow
+    if (!items.length) { return "<span>予定なし</span>"; }
+    var it = items[0];
+    return (it.label == "終日" ? "" : it.label + " ") + esc(it.title) + (items.length > 1 ? "<span>　ほか " + (items.length - 1) + " 件</span>" : "");
+  }
+  // Today on a time axis: 12 hours starting one hour before now. Each hour has its label and weather on
+  // the left; the events are boxes, side by side when they overlap; a line marks the present time.
   function dayView(now) {
-    var today = dayStart(now), t = dayItems(today, now), m = dayItems(today + DAY, now), ROWS = 8, i, up = [], nt, nm;
-    if (t.length + Math.max(m.length, 1) > ROWS) {  // no room: finished timed events go first
-      for (i = 0; i < t.length; i++) { if (t[i].state != "past" || t[i].label == "終日") { up.push(t[i]); } }
-      t = up;
+    var today = dayStart(now), HOUR = 3600000, SPAN = 12, GUT = 154, W = 548, MINLEN = 30 * 60000;
+    var items = dayItems(today, now), tom = dayItems(today + DAY, now), all = [], i, o, h, w, k, tag, y, t, e, d;
+    for (i = 0; i < items.length; i++) { if (items[i].label == "終日") { all.push(esc(items[i].title)); } }
+    var H = 652 - 38 - (all.length ? 36 : 0), pph = H / SPAN;
+    var h0 = Math.min(Math.max(new Date(now).getUTCHours() - 1, 0), 24 - SPAN), ws = today + h0 * HOUR, we = ws + SPAN * HOUR;
+    function Y(t) { return Math.round((t - ws) / HOUR * pph); }
+    var html = all.length ? '<div id="ad"><b>終日</b>' + all.join("　・　") + "</div>" : "";
+    html += '<div id="tl" style="height:' + H + 'px">';
+    for (h = h0; h < h0 + SPAN; h++) {
+      y = Y(today + h * HOUR);
+      html += '<div class="gl" style="top:' + y + 'px"></div><div class="hl" style="top:' + (y + 3) + 'px">' + h + ":00</div>";
+      w = wx[ymd(today) + "T" + pad(h)]; tag = w ? wxTag(w.c) : null;
+      if (tag) {
+        html += '<div class="wx" style="top:' + (y + 3) + 'px"><i class="' + tag[0] + '">' + tag[1] + "</i>" + (w.t == null ? "" : Math.round(w.t) + "°") + "</div>";
+        if (w.p != null && w.p >= 30) { html += '<div class="wp" style="top:' + (y + 29) + 'px">雨 ' + Math.round(w.p) + "%</div>"; }
+      }
     }
-    nt = Math.max(t.length, 1); nm = Math.max(m.length, 1);
-    if (nt + nm > ROWS) { nt = Math.min(nt, ROWS - Math.min(nm, 3)); nm = ROWS - nt; }
-    return section("今日", today, t, nt) + section("明日", today + DAY, m, nm);
+    // the timed events of today, cut to the day; very short ones are drawn as 30 minutes
+    var list = [], later = 0, cols, cEnd, group, c, cls, top, hgt, left, wid, label;
+    for (i = 0; i < occ.length; i++) {
+      o = occ[i];
+      if (!overlaps(o, today, today + DAY) || o.allDay || (o.start <= today && o.end >= today + DAY)) { continue; }
+      t = Math.max(o.start, today); e = Math.max(Math.min(o.end, today + DAY), t + MINLEN);
+      if (e <= ws) { continue; }
+      if (t >= we) { later++; continue; }
+      list.push({ o: o, s: t, e: e });
+    }
+    list.sort(function (x, z) { return x.s - z.s || z.e - x.e || (x.o.title < z.o.title ? -1 : 1); });
+    function close() { for (k = 0; k < group.length; k++) { group[k].n = cols.length; } }
+    cols = []; group = []; cEnd = 0;
+    for (i = 0; i < list.length; i++) {
+      o = list[i];
+      if (group.length && o.s >= cEnd) { close(); cols = []; group = []; }
+      for (c = 0; c < cols.length && cols[c] > o.s; c++) {}
+      cols[c] = o.e; o.c = c; group.push(o); cEnd = Math.max(cEnd, o.e);
+    }
+    close();
+    for (i = 0; i < list.length; i++) {
+      o = list[i];
+      top = Math.max(Y(o.s), 0) + 1; hgt = Math.max(Math.min(Y(o.e), H) - top - 1, 26);
+      wid = Math.floor(W / o.n); left = GUT + o.c * wid;
+      cls = o.o.end <= now ? " past" : (o.o.start <= now ? " cur" : "");
+      label = (o.o.start < today ? "〜" : hm(o.o.start) + "–") + (o.o.end > today + DAY ? "" : hm(o.o.end));
+      if (hgt < 54) { cls += " one"; label = o.o.start < today ? label : hm(o.o.start); }
+      html += '<div class="bx' + cls + '" style="top:' + top + "px;left:" + left + "px;width:" + (wid - 4) + "px;height:" + hgt + "px" +
+        (hgt < 54 ? ";line-height:" + (hgt - (cls.indexOf("cur") >= 0 ? 8 : 4)) + "px" : "") + '"><i>' + label + "</i>" + (hgt < 54 ? esc(o.o.title) : '<span style="max-height:' + Math.max(Math.floor((hgt - (cls.indexOf("cur") >= 0 ? 9 : 5) - 22) / 28), 1) * 28 + 'px">' + esc(o.o.title) + "</span>") + "</div>";
+    }
+    y = Y(now);
+    html += '<div class="nl" style="top:' + (y - 1) + 'px"></div><div class="nd" style="top:' + (y - 6) + 'px"></div>';
+    if (later) { html += '<div class="lt">▼ ' + (h0 + SPAN) + ":00 よりあと " + later + " 件</div>"; }
+    d = new Date(today + DAY);
+    return html + '</div><div id="tm"><b>明日 ' + (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "（" + WD.charAt(d.getUTCDay()) + "）</b>" + oneLine(tom) + "</div>";
   }
   function monthView(now) {
     var d = new Date(now), y = d.getUTCFullYear(), mo = d.getUTCMonth(), n = dim(y, mo), first = new Date(Date.UTC(y, mo, 1)).getUTCDay();
@@ -364,8 +430,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     if (min != lastMin) {
       lastMin = min;
       $("clock").innerHTML = pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
-      $("date").innerHTML = (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日";
-      $("wday").innerHTML = WD.charAt(d.getUTCDay()) + "曜日";
+      $("date").innerHTML = (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日（" + WD.charAt(d.getUTCDay()) + "）";
       $("hol").innerHTML = esc(HOL[ymd(today)] || "");
     }
     ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
@@ -394,7 +459,20 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     x.onreadystatechange = function () { if (x.readyState == 4 && !done) { done = true; cb(x.responseText || ""); } };
     try { x.open("GET", url + "?" + new Date().getTime(), true); x.send(null); } catch (e) { if (!done) { done = true; cb(""); } }
   }
+  function loadWeather() {
+    load("weather.json", function (text) {
+      var j, h, i, m = {};
+      if (!text || text == wxText) { return; }
+      try { j = JSON.parse(text); h = j.hourly; for (i = 0; i < h.time.length; i++) {
+        m[h.time[i].substring(0, 13)] = { t: h.temperature_2m ? h.temperature_2m[i] : null, c: h.weather_code ? h.weather_code[i] : null,
+          p: h.precipitation_probability ? h.precipitation_probability[i] : null };
+      } } catch (e) { return; }
+      wxText = text; wx = m;
+      if (ready) { render(false); }
+    });
+  }
   function refresh() {
+    loadWeather();
     load("status.txt", function (text) {
       var lines = text.split("\n"), i, e, s = {}, n, texts = [];
       for (i = 0; i < lines.length; i++) { e = lines[i].indexOf("="); if (e > 0) { s[lines[i].substring(0, e)] = lines[i].substring(e + 1).replace(/\s+$/, ""); } }

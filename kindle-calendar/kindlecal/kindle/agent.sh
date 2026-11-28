@@ -11,7 +11,7 @@
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # the dashboard is the first screen after power-on (KR_BOOT_DASH=0 turns it off, see boot_default),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=19
+AGENT_VER=20
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -208,8 +208,21 @@ sync_clock() {
 	fi
 	return 0
 }
+# The hourly weather beside the time axis comes from Open-Meteo (no account, no key) for the place
+# KR_WEATHER="latitude,longitude" of the config (default: Tokyo; KR_WEATHER=0 turns it off), every 30
+# minutes. Plain http: the certificate store of this old firmware does not know the site's issuer.
+weather() {
+	w=${KR_WEATHER:-35.68,139.77}
+	if [ "$w" = 0 ]; then rm -f "$KD/weather.json"; wx_at=0; return 0; fi
+	now=$(date +%s)
+	[ "$w" = "$wx_loc" ] && [ $((now - wx_at)) -lt 1800 ] && [ "$now" -ge "$wx_at" ] && return 0
+	if curl -s -f -m 40 -o "$KD/.wx.tmp" "http://api.open-meteo.com/v1/forecast?latitude=${w%%,*}&longitude=${w##*,}&hourly=temperature_2m,weather_code,precipitation_probability&timezone=Asia%2FTokyo&forecast_days=2" && grep -q '"hourly"' "$KD/.wx.tmp"; then
+		mv -f "$KD/.wx.tmp" "$KD/weather.json"; wx_at=$now; wx_loc=$w
+	fi
+	rm -f "$KD/.wx.tmp"
+}
 cal_loop() {
-	fetched=""; clock_at=0
+	fetched=""; clock_at=0; wx_at=0; wx_loc=""
 	sleep 5
 	while :; do
 		if [ -d "$KD" ]; then
@@ -234,6 +247,7 @@ cal_loop() {
 			while [ -f "$KD/cal$j.ics" ]; do rm -f "$KD/cal$j.ics"; j=$((j + 1)); done
 			[ "$ok" = 1 ] && [ "$i" -gt 0 ] && fetched=$(date +%s)
 			. "$DIR/config"
+			weather
 			{
 				echo "n=$i"
 				echo "ok=$ok"
