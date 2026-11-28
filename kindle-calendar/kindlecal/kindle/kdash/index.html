@@ -4,7 +4,7 @@
 <title>ダッシュボード</title>
 <!-- Standalone dashboard: runs in the Kindle's own browser from file:///mnt/us/kdash/index.html.
      The agent (agent.sh) fetches the iCal feeds into cal0.ics, cal1.ics ..., the hourly weather into
-     weather.json, and writes status.txt; this page parses them (recurring events included) and draws
+     weather.json, the rain radar tiles into radar/ (while that view is open), and writes status.txt; this page parses them (recurring events included) and draws
      everything. No PC needed.
      Old WebKit: ES5 only. -->
 <style>
@@ -42,6 +42,22 @@ a.tile.on:-webkit-any-link { color: #fff; }
 .nl { left: 146px; right: 0; height: 0; border-top: 3px solid #000; }
 .nd { left: 140px; width: 13px; height: 13px; background: #000; border-radius: 7px; }
 .lt { right: 0; bottom: 0; height: 26px; line-height: 24px; padding: 0 8px; font-size: 18px; background: #fff; border: 1px solid #000; }
+/* rain radar view */
+#rh { position: relative; height: 56px; }
+#rh a, #rh span.off { position: absolute; top: 4px; width: 72px; height: 44px; line-height: 44px; text-align: center; font-size: 26px;
+                      border: 3px solid #000; border-radius: 10px; }
+#rh span.off { border-color: #bbb; color: #bbb; }
+#rp { left: 0; } #rn { left: 316px; }
+a#rp:-webkit-any-link, a#rn:-webkit-any-link { color: #000; text-decoration: none !important; }
+#rt { position: absolute; left: 84px; width: 222px; top: 0; height: 56px; line-height: 56px; text-align: center; font-size: 28px; font-weight: bold; white-space: nowrap; }
+#rl { position: absolute; right: 0; top: 14px; height: 28px; line-height: 28px; font-size: 20px; white-space: nowrap; }
+#rl i { display: inline-block; width: 22px; height: 18px; border: 1px solid #000; vertical-align: middle; margin: 0 1px; }
+#rm { position: relative; width: 702px; height: 568px; overflow: hidden; border: 2px solid #000; -webkit-box-sizing: border-box; box-sizing: border-box; }
+#rm img, #rm canvas, #rm div { position: absolute; }
+#rdot { left: 340px; top: 273px; width: 18px; height: 18px; border-radius: 11px; background: #000; border: 3px solid #fff; }
+#rmsg { left: 0; right: 0; top: 230px; text-align: center; font-size: 28px; line-height: 44px; }
+#rmsg span { background: #fff; padding: 6px 14px; border: 2px solid #000; }
+#rs { height: 28px; line-height: 28px; font-size: 18px; color: #444; white-space: nowrap; overflow: hidden; }
 .msg { font-size: 28px; line-height: 46px; margin-top: 30px; }
 #mtitle { font-size: 40px; font-weight: bold; text-align: center; height: 62px; line-height: 62px; }
 table { border-collapse: collapse; width: 100%; table-layout: fixed; }
@@ -51,7 +67,7 @@ td.red { background: #ddd; }
 td.today { background: #000; color: #fff; }
 td i { display: block; font-style: normal; font-size: 22px; line-height: 16px; }
 #tiles { position: absolute; left: 28px; right: 28px; top: 776px; height: 78px; }
-.tile { position: absolute; top: 0; width: 220px; height: 72px; line-height: 72px; text-align: center; font-size: 32px;
+.tile { position: absolute; top: 0; width: 162px; height: 72px; line-height: 72px; text-align: center; font-size: 28px;
         font-weight: bold; border: 3px solid #000; border-radius: 14px; }
 .on { background: #000; color: #fff !important; }
 #foot { position: absolute; left: 28px; right: 28px; top: 860px; height: 36px; line-height: 36px; border-top: 2px solid #ccc;
@@ -85,8 +101,9 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
 <div id="main"></div>
 <div id="tiles">
 <a class="tile" id="t1" style="left:0" href="#">カレンダー</a>
-<a class="tile" id="t2" style="left:238px" href="#">本棚</a>
-<a class="tile" id="t3" style="left:476px" href="#">設定</a>
+<a class="tile" id="t4" style="left:180px" href="#">雨雲</a>
+<a class="tile" id="t2" style="left:360px" href="#">本棚</a>
+<a class="tile" id="t3" style="left:540px" href="#">設定</a>
 </div>
 <div id="foot"></div>
 <div id="shelf"></div>
@@ -416,6 +433,113 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     }
     return h + "</tr></table>";
   }
+  // ------------------------------------------------------- rain radar
+  // The agent keeps radar/now.txt (the tile grid and the frames: minutes from now and their time) and
+  // radar/state.txt (when it last tried, and what went wrong). The JMA colours are turned into greys
+  // on a canvas: light for weak rain, black for heavy rain.
+  var rad = null, radText = "", radSt = {}, radFrame = -1, radIdle = null, radPing = 0;
+  var RGREY = { "242,242,255": [175, 220], "160,210,255": [135, 255], "33,140,255": [95, 255], "0,65,255": [60, 255],
+    "250,245,0": [35, 255], "255,153,0": [15, 255], "255,40,0": [0, 255], "180,0,104": [0, 255] };
+  function kv(text) {
+    var lines = text.split("\n"), i, e, o = { f: [] };
+    for (i = 0; i < lines.length; i++) {
+      e = lines[i].indexOf("=");
+      if (e <= 0) { continue; }
+      if (lines[i].substring(0, e) == "f") { o.f.push(lines[i].substring(e + 1).split(" ")); }
+      else { o[lines[i].substring(0, e)] = lines[i].substring(e + 1).replace(/\s+$/, ""); }
+    }
+    return o;
+  }
+  function loadRadar(cb) {
+    load("radar/state.txt", function (t) {
+      if (t) { radSt = kv(t); }
+      load("radar/now.txt", function (text) {
+        if (text && text != radText) {
+          var r = kv(text), i;
+          if (r.dir && r.f.length) {
+            radText = text; rad = r; radFrame = 0;
+            for (i = 0; i < r.f.length; i++) { if (r.f[i][0] == "0") { radFrame = i; } }
+          }
+        }
+        if (cb) { cb(); }
+      });
+    });
+  }
+  function vtLabel(fr) {
+    var v = fr[1], t = Date.UTC(+v.substring(0, 4), v.substring(4, 6) - 1, +v.substring(6, 8), +v.substring(8, 10), +v.substring(10, 12)) + H9;
+    var off = parseInt(fr[0], 10);
+    return hm(t) + (off == 0 ? " 実況" : off < 0 ? " 実況" : " 予想");
+  }
+  function radarView(now) {
+    var h = '<div id="rh">', m, age, msg = "";
+    if (rad) {
+      h += (radFrame > 0 ? '<a id="rp" href="#">◀</a>' : '<span id="rp" class="off">◀</span>') + '<span id="rt">' + vtLabel(rad.f[radFrame]) + "</span>" +
+        (radFrame < rad.f.length - 1 ? '<a id="rn" href="#">▶</a>' : '<span id="rn" class="off">▶</span>');
+    } else { h += '<span id="rt" style="left:0;width:400px;text-align:left">雨雲レーダー</span>'; }
+    h += '<span id="rl">弱 <i style="background:#afafaf"></i><i style="background:#5f5f5f"></i><i style="background:#232323"></i><i style="background:#000"></i> 強</span></div><div id="rm">';
+    if (rad) {
+      var x, y, x0 = +rad.x0, y0 = +rad.y0, ox = +rad.ox, oy = +rad.oy;
+      for (y = 0; y < +rad.ny; y++) { for (x = 0; x < +rad.nx; x++) {
+        h += '<img src="radar/base' + rad.z + "/" + (x0 + x) + "_" + (y0 + y) + '.png" style="left:' + (x * 256 - ox - 2) + "px;top:" + (y * 256 - oy - 2) + 'px" width="256" height="256" alt="">';
+      } }
+      h += '<canvas id="rc" width="702" height="568" style="left:-2px;top:-2px"></canvas><div id="rdot"></div>';
+      age = now - (Date.UTC(+rad.bt.substring(0, 4), rad.bt.substring(4, 6) - 1, +rad.bt.substring(6, 8), +rad.bt.substring(8, 10), +rad.bt.substring(10, 12)) + H9);
+      if (radSt.err && age > 15 * 60000) { msg = "※ " + esc(radSt.err); }
+    } else { msg = radSt.err ? "※ " + esc(radSt.err) : "雨雲を読み込んでいます…"; }
+    if (msg) { h += '<div id="rmsg"><span>' + msg + "</span></div>"; }
+    return h + '</div><div id="rs">出典：気象庁（高解像度降水ナウキャスト）、国土地理院（地理院タイル）</div>';
+  }
+  function drawRadar() {  // the current frame's tiles into the canvas, then the colours into greys
+    var c = $("rc"), fr, n, left, k, x, y, cx;
+    if (!c || !rad) { return; }
+    try { cx = c.getContext("2d"); } catch (e) { return; }
+    fr = rad.f[radFrame]; n = (+rad.nx) * (+rad.ny); left = n;
+    function one(x, y) {
+      var im = new Image();
+      im.onload = im.onerror = function () {
+        if (im.width) { try { cx.drawImage(im, x * 256 - (+rad.ox), y * 256 - (+rad.oy)); } catch (e) {} }
+        if (--left == 0) { grey(); }
+      };
+      im.src = "radar/" + rad.dir + "/" + fr[1] + "/" + (+rad.x0 + x) + "_" + (+rad.y0 + y) + ".png?" + radText.length;
+    }
+    function grey() {
+      if ($("rc") !== c) { return; }  // the view was redrawn meanwhile
+      try {
+        var d = cx.getImageData(0, 0, 702, 568), p = d.data, i, g, key;
+        for (i = 0; i < p.length; i += 4) {
+          if (p[i + 3] == 0) { continue; }
+          key = p[i] + "," + p[i + 1] + "," + p[i + 2]; g = RGREY[key] || [128, 220];
+          p[i] = p[i + 1] = p[i + 2] = g[0]; p[i + 3] = g[1];
+        }
+        cx.putImageData(d, 0, 0);
+      } catch (e) {}
+    }
+    for (y = 0; y < +rad.ny; y++) { for (x = 0; x < +rad.nx; x++) { one(x, y); } }
+  }
+  function bindRadar() {
+    if ($("rp") && $("rp").tagName == "A") { tap($("rp"), function () { radFrame--; radTouch(); lastMain = ""; render(false); }); }
+    if ($("rn") && $("rn").tagName == "A") { tap($("rn"), function () { radFrame++; radTouch(); lastMain = ""; render(false); }); }
+  }
+  function radTouch() {  // the view stays 5 minutes after the last tap; the agent is told it is open
+    clearTimeout(radIdle);
+    radIdle = setTimeout(function () { if (view == "radar") { setView("day"); } }, 300000);
+    if (new Date().getTime() - radPing > 120000) { radPing = new Date().getTime(); send("radar", function () {}); }
+  }
+  function setView(v) {
+    var was = view;
+    view = v;
+    $("t1").innerHTML = v == "month" ? "予定" : "カレンダー";
+    $("t4").innerHTML = v == "radar" ? "予定" : "雨雲";
+    if (v == "radar") { radPing = 0; radTouch(); loadRadar(function () { lastMain = ""; render(true); }); }
+    else { clearTimeout(radIdle); }
+    lastMain = ""; render(true);
+    if (was == "radar" || v == "radar") { flash(); }
+  }
+  setInterval(function () {  // while the radar is shown: pick up new sets
+    if (view != "radar") { return; }
+    var before = radText, st = radSt.at + radSt.err;
+    loadRadar(function () { if (radText != before || radSt.at + radSt.err != st) { if (radText != before) { flash(); } lastMain = ""; render(false); } });
+  }, 10000);
   function flash() { $("flash").style.display = "block"; setTimeout(function () { $("flash").style.display = "none"; }, 500); }
   function render(force) {
     var now = wallNow(), d = new Date(now), today = dayStart(now), min = d.getUTCHours() + ":" + pad(d.getUTCMinutes()), html, foot = [], ms, key, changed = false;
@@ -434,7 +558,8 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
       html = '<div class="msg">予定：未設定<br>Kindle の /var/local/kremote/ical_urls に<br>iCal の非公開アドレスを入れてください</div>';
       if (view == "month") { html = monthView(now); }
     } else { html = view == "month" ? monthView(now) : dayView(now); }
-    if (html != lastMain) { lastMain = html; $("main").innerHTML = html; }
+    if (view == "radar") { html = radarView(now); }
+    if (html != lastMain) { lastMain = html; $("main").innerHTML = html; if (view == "radar") { bindRadar(); drawRadar(); } }
     if (st.fetched) { foot.push((st.ok == "0" ? "※ 予定の取得エラー（" + hm(st.fetched * 1000 + H9) + " のデータ）" : "予定 " + hm(st.fetched * 1000 + H9) + " 更新")); }
     else if (st.ok == "0") { foot.push("※ 予定の取得エラー"); }
     if (st.checked && new Date().getTime() / 1000 - st.checked > 1500) { foot.push("※ 更新が止まっています"); }
@@ -568,7 +693,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   // comes when the Home icon is pressed while this page is already in front (nothing reloads then).
   function goHome() {
     if ($("shelf").style.display == "block") { closeShelf(); } else { flash(); }
-    if (view != "day") { view = "day"; $("t1").innerHTML = "カレンダー"; render(true); }
+    if (view != "day") { setView("day"); }
   }
   function listen() {
     load(KC + "notify", function (t) {
@@ -577,7 +702,8 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     });
   }
 
-  tap($("t1"), function () { view = view == "day" ? "month" : "day"; $("t1").innerHTML = view == "day" ? "カレンダー" : "予定"; render(true); });
+  tap($("t1"), function () { setView(view == "month" ? "day" : "month"); });
+  tap($("t4"), function () { setView(view == "radar" ? "day" : "radar"); });
   tap($("t2"), openShelf);
   tap($("t3"), function () {
     $("foot").innerHTML = "設定を開いています…";

@@ -11,7 +11,7 @@
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # the dashboard is the first screen after power-on (KR_BOOT_DASH=0 turns it off, see boot_default),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=20
+AGENT_VER=21
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -265,7 +265,8 @@ cal_loop() {
 # Commands from the dashboard page, with no PC and no network. A web page cannot run anything, but it
 # can read files: it reads an "argument" file in $KC/arg (the read changes the file's access time),
 # then reads the named pipe $KC/run. Opening the pipe wakes cmd_loop at once, which runs the arguments
-# that were just read:  settings = the Kindle's settings,  open-<uuid> = open that book in the reader.
+# that were just read:  settings = the Kindle's settings,  open-<uuid> = open that book in the reader,
+# radar = the rain radar view is open (see radar_loop).
 KC=/tmp/kdash
 REF=/etc/prettyversion.txt  # an old file: a copy made with cp -p starts with an old access time
 arg_reset() { cp -p "$REF" "$1" 2>/dev/null && chmod 644 "$1"; }
@@ -277,6 +278,7 @@ cmd_setup() {
 	mkfifo "$KC/run" && chmod 644 "$KC/run"
 	mkfifo "$KC/notify" && chmod 644 "$KC/notify"
 	arg_reset "$KC/arg/settings"
+	arg_reset "$KC/arg/radar"
 }
 
 # The other direction, agent -> page: the page keeps a read open on the named pipe $KC/notify, and
@@ -481,6 +483,81 @@ light_loop() {
 		sleep 15
 	done
 }
+# Rain radar for the dashboard's 雨雲 view: the Japan Meteorological Agency's nowcast tiles (observed and
+# forecast rain, new every 5 minutes) over the pale base map of the Geospatial Information Authority of
+# Japan (both free to use with the source shown, which the page does). Fetched only while the view is
+# open: the page sends "radar" when it opens it and again while it stays, which renews $TMP/radar.want.
+# Each set goes into a new directory and the list radar/now.txt is written last, so the page never
+# sees half a set. Both sites are https only, and this firmware's certificate store is too old for
+# them: curl gets the CA bundle $DIR/cacert.pem (copied from Git for Windows by the installer).
+RD=$KD/radar
+CA=$DIR/cacert.pem
+RZ=8; RW=702; RH=568  # zoom and the size of the map on the page (z8: about 330 km across)
+JMA=https://www.jma.go.jp/bosai/jmatile/data/nowc
+rget() { curl -s -f -m 30 --cacert "$CA" -o "$2.part" "$1" && mv -f "$2.part" "$2"; }
+radar_state() { mkdir -p "$RD"; printf 'at=%s\nerr=%s\n' "$(date +%s)" "$1" > "$RD/.state.tmp" && mv -f "$RD/.state.tmp" "$RD/state.txt"; }
+utc_fmt() { date -u -d "@$1" +%Y%m%d%H%M%S; }
+utc_sec() { date -u -d "$(echo "$1" | sed 's/\(....\)\(..\)\(..\)\(..\)\(..\)\(..\)/\1-\2-\3 \4:\5:\6/')" +%s; }
+radar_get() {
+	mkdir -p "$RD"
+	[ -f "$CA" ] || { radar_state "証明書のファイルがありません"; return 1; }
+	. "$DIR/config"
+	w=${KR_WEATHER:-35.68,139.77}; [ "$w" = 0 ] && w=35.68,139.77
+	set -- $(echo "${w%%,*} ${w##*,}" | awk -v z=$RZ -v W=$RW -v H=$RH '{ n = 2 ^ z; pi = atan2(0, -1); r = $1 * pi / 180;
+		cx = ($2 + 180) / 360 * n * 256; cy = (1 - log(sin(r) / cos(r) + 1 / cos(r)) / pi) / 2 * n * 256;
+		l = int(cx - W / 2); t = int(cy - H / 2); x0 = int(l / 256); y0 = int(t / 256);
+		print x0, y0, int((l + W - 1) / 256) - x0 + 1, int((t + H - 1) / 256) - y0 + 1, l - x0 * 256, t - y0 * 256 }')
+	[ $# = 6 ] || { radar_state "位置の計算に失敗しました"; return 1; }
+	x0=$1; y0=$2; nx=$3; ny=$4; ox=$5; oy=$6; loc="$RZ,$x0,$y0,$nx,$ny"
+	# the base map does not change: fetched once per place
+	mkdir -p "$RD/base$RZ"
+	y=$y0; while [ $y -lt $((y0 + ny)) ]; do x=$x0; while [ $x -lt $((x0 + nx)) ]; do
+		[ -s "$RD/base$RZ/${x}_$y.png" ] || rget "https://cyberjapandata.gsi.go.jp/xyz/pale/$RZ/$x/$y.png" "$RD/base$RZ/${x}_$y.png" ||
+			{ radar_state "地図を取得できませんでした"; return 1; }
+	x=$((x + 1)); done; y=$((y + 1)); done
+	# the newest observation, and the forecasts made from it
+	rget "$JMA/targetTimes_N1.json" "$RD/.n1" && rget "$JMA/targetTimes_N2.json" "$RD/.n2" || { radar_state "気象庁につながりません"; return 1; }
+	bt=$(sed -n 's/.*"basetime": "\([0-9]*\)", "validtime": "\([0-9]*\)".*/\1/p' "$RD/.n1" | head -n 1)
+	# the forecasts may be a step behind the observation: they go from their own newest time
+	b2=$(sed -n 's/.*"basetime": "\([0-9]*\)", "validtime": "\([0-9]*\)".*/\1/p' "$RD/.n2" | head -n 1)
+	[ -n "$bt" ] && [ -n "$b2" ] || { radar_state "雨雲の時刻が読めません"; return 1; }
+	if [ -f "$RD/now.txt" ] && grep -q "^bt=$bt\$" "$RD/now.txt" && grep -q "^b2=$b2\$" "$RD/now.txt" && grep -q "^loc=$loc\$" "$RD/now.txt"; then radar_state ""; return 0; fi
+	e=$(utc_sec "$bt"); e2=$(utc_sec "$b2"); set=s$bt-$b2; rm -rf "$RD/$set"; frames=""
+	for off in -60 -30 0 30 60; do
+		if [ "$off" -le 0 ]; then vt=$(utc_fmt $((e + off * 60))); b=$vt; grep -q "\"basetime\": \"$vt\", \"validtime\": \"$vt\"" "$RD/.n1" || continue
+		else vt=$(utc_fmt $((e2 + off * 60))); b=$b2; grep -q "\"basetime\": \"$b2\", \"validtime\": \"$vt\"" "$RD/.n2" || continue; fi
+		mkdir -p "$RD/$set/$vt"
+		y=$y0; while [ $y -lt $((y0 + ny)) ]; do x=$x0; while [ $x -lt $((x0 + nx)) ]; do
+			rget "$JMA/$b/none/$vt/surf/hrpns/$RZ/$x/$y.png" "$RD/$set/$vt/${x}_$y.png" || { rm -rf "$RD/$set"; radar_state "雨雲を取得できませんでした"; return 1; }
+		x=$((x + 1)); done; y=$((y + 1)); done
+		frames="$frames
+f=$off $vt"
+	done
+	[ -n "$frames" ] || { rm -rf "$RD/$set"; radar_state "雨雲の時刻が読めません"; return 1; }
+	printf 'bt=%s\nb2=%s\nloc=%s\nz=%s\nx0=%s\ny0=%s\nnx=%s\nny=%s\nox=%s\noy=%s\ndir=%s%s\n' "$bt" "$b2" "$loc" $RZ $x0 $y0 $nx $ny $ox $oy "$set" "$frames" > "$RD/.now.tmp"
+	mv -f "$RD/.now.tmp" "$RD/now.txt"
+	for d in "$RD"/s*; do [ "$d" = "$RD/$set" ] || rm -rf "$d"; done
+	radar_state ""
+}
+radar_fetch() {
+	if ! mkdir "$TMP/radar.lock" 2>/dev/null; then  # a fetch is running, or one was killed long ago
+		[ $(($(date +%s) - $(stat -c %Y "$TMP/radar.lock" 2>/dev/null || echo 0))) -gt 300 ] || return 0
+		rm -rf "$TMP/radar.lock"; mkdir "$TMP/radar.lock" 2>/dev/null || return 0
+	fi
+	radar_get
+	rm -f "$RD"/.n1 "$RD"/.n2
+	rmdir "$TMP/radar.lock"
+}
+radar_loop() {
+	while :; do
+		now=$(date +%s)
+		if [ -f "$TMP/radar.want" ] && [ $((now - $(stat -c %Y "$TMP/radar.want"))) -lt 600 ] &&
+			[ $((now - $(stat -c %Y "$RD/state.txt" 2>/dev/null || echo 0))) -ge 120 ]; then
+			radar_fetch
+		fi
+		sleep 10
+	done
+}
 open_book() {
 	case "$1" in '' | *[!0-9a-fA-F-]*) return 0 ;; esac
 	loc=$(sqlite3 /var/local/cc.db "select p_location from Entries where p_uuid='$1' limit 1;" 2>/dev/null)
@@ -504,6 +581,7 @@ cmd_loop() {
 			case "$n" in
 				settings) lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.settings 2>/dev/null ;;
 				open-*) open_book "${n#open-}" ;;
+				radar) touch "$TMP/radar.want" ;;
 			esac
 		done
 		usleep 300000  # let the page close the pipe before it is offered again
@@ -724,6 +802,10 @@ if [ "${KR_LIGHT_OFF:-1}" = 1 ]; then
 	light_loop &
 	echo $! > "$TMP/light.pid"
 fi
+[ -f "$TMP/radar.pid" ] && kill "$(cat "$TMP/radar.pid")" 2>/dev/null
+rm -rf "$TMP/radar.lock"
+radar_loop &
+echo $! > "$TMP/radar.pid"
 # Keep the device awake (like ~ds) so it stays reachable over Wi-Fi.
 lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
 FAIL=0
