@@ -19,10 +19,8 @@ a.tile.on:-webkit-any-link { color: #fff; }
 #rule { position: absolute; left: 28px; right: 28px; top: 110px; border-top: 3px solid #000; }
 #main { position: absolute; left: 6px; right: 28px; top: 116px; height: 652px; overflow: hidden; padding-left: 22px; }
 /* day view: a time axis (the hour, that hour's weather, the events as boxes) */
-#ad, #tm { height: 36px; line-height: 36px; font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#ad b, #tm b { margin-right: 14px; }
-#tm { position: absolute; left: 22px; right: 0; bottom: 0; border-top: 2px solid #ccc; }
-#tm span { color: #666; }
+#ad { height: 36px; line-height: 36px; font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ad b { margin-right: 14px; }
 #tl { position: relative; overflow: hidden; }
 #tl div { position: absolute; -webkit-box-sizing: border-box; box-sizing: border-box; }
 .hl { left: 0; width: 60px; height: 26px; line-height: 26px; font-size: 22px; font-weight: bold; text-align: right; }
@@ -348,18 +346,13 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     if (c >= 95) { return ["r", "雷"]; }
     return ["r", "雨"];
   }
-  function oneLine(items) {  // "10:00 title　ほか N 件" for the line about tomorrow
-    if (!items.length) { return "<span>予定なし</span>"; }
-    var it = items[0];
-    return (it.label == "終日" ? "" : it.label + " ") + esc(it.title) + (items.length > 1 ? "<span>　ほか " + (items.length - 1) + " 件</span>" : "");
-  }
   // Today on a time axis: 12 hours starting one hour before now. Each hour has its label and weather on
   // the left; the events are boxes, side by side when they overlap; a line marks the present time.
   function dayView(now) {
     var today = dayStart(now), HOUR = 3600000, SPAN = 12, GUT = 154, W = 548, MINLEN = 30 * 60000;
-    var items = dayItems(today, now), tom = dayItems(today + DAY, now), all = [], i, o, h, w, k, tag, y, t, e, d;
+    var items = dayItems(today, now), all = [], i, o, h, w, k, tag, y, t, e;
     for (i = 0; i < items.length; i++) { if (items[i].label == "終日") { all.push(esc(items[i].title)); } }
-    var H = 652 - 38 - (all.length ? 36 : 0), pph = H / SPAN;
+    var H = 652 - (all.length ? 36 : 0), pph = H / SPAN;
     var h0 = Math.min(Math.max(new Date(now).getUTCHours() - 1, 0), 24 - SPAN), ws = today + h0 * HOUR, we = ws + SPAN * HOUR;
     function Y(t) { return Math.round((t - ws) / HOUR * pph); }
     var html = all.length ? '<div id="ad"><b>終日</b>' + all.join("　・　") + "</div>" : "";
@@ -406,8 +399,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     y = Y(now);
     html += '<div class="nl" style="top:' + (y - 1) + 'px"></div><div class="nd" style="top:' + (y - 6) + 'px"></div>';
     if (later) { html += '<div class="lt">▼ ' + (h0 + SPAN) + ":00 よりあと " + later + " 件</div>"; }
-    d = new Date(today + DAY);
-    return html + '</div><div id="tm"><b>明日 ' + (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "（" + WD.charAt(d.getUTCDay()) + "）</b>" + oneLine(tom) + "</div>";
+    return html + "</div>";
   }
   function monthView(now) {
     var d = new Date(now), y = d.getUTCFullYear(), mo = d.getUTCMonth(), n = dim(y, mo), first = new Date(Date.UTC(y, mo, 1)).getUTCDay();
