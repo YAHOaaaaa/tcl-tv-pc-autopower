@@ -11,7 +11,7 @@
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # the dashboard is the first screen after power-on (KR_BOOT_DASH=0 turns it off, see boot_default),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=22
+AGENT_VER=23
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -483,6 +483,20 @@ light_loop() {
 		sleep 15
 	done
 }
+# Staying awake, so the clock keeps showing and the device stays reachable over Wi-Fi. powerd's
+# preventScreenSaver would do it, but with it powerd ignores the power button too ("Prevent screen
+# saver set. Ignoring power button"). So the screen saver stays allowed, and its idle timer (10
+# minutes) is put back to the start once a minute while the device is awake: it never falls asleep by
+# itself, and the power button still puts it to sleep and wakes it.
+awake_loop() {
+	lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
+	while :; do
+		if [ "$(lipc-get-prop -s com.lab126.powerd state 2>/dev/null)" = active ]; then
+			lipc-set-prop com.lab126.powerd touchScreenSaverTimeout 1 2>/dev/null
+		fi
+		sleep 60
+	done
+}
 # Rain radar for the dashboard's 雨雲 view: the Japan Meteorological Agency's nowcast tiles (observed and
 # forecast rain) over the pale base map of the Geospatial Information Authority of Japan (both free to
 # use with the source shown, which the page does). The page plays them like a film: one frame every 10
@@ -830,8 +844,9 @@ fi
 rm -rf "$TMP/radar.lock"
 radar_loop &
 echo $! > "$TMP/radar.pid"
-# Keep the device awake (like ~ds) so it stays reachable over Wi-Fi.
-lipc-set-prop com.lab126.powerd preventScreenSaver 1 2>/dev/null
+[ -f "$TMP/awake.pid" ] && kill "$(cat "$TMP/awake.pid")" 2>/dev/null
+awake_loop &
+echo $! > "$TMP/awake.pid"
 FAIL=0
 while :; do
 	[ "$POSTM" = none ] && pick_post
