@@ -42,6 +42,43 @@ a.tile.on:-webkit-any-link { color: #fff; }
 .nl { left: 146px; right: 0; height: 0; border-top: 3px solid #000; }
 .nd { left: 140px; width: 13px; height: 13px; background: #000; border-radius: 7px; }
 .lt { right: 0; bottom: 0; height: 26px; line-height: 24px; padding: 0 8px; font-size: 18px; background: #fff; border: 1px solid #000; }
+/* what is being tried now (the PC writes hypo.txt: a heading line, then the items) */
+#hy { height: 84px; border-top: 3px solid #000; padding-top: 4px; -webkit-box-sizing: border-box; box-sizing: border-box; overflow: hidden; }
+#hy div { height: 25px; line-height: 25px; font-size: 20px; white-space: nowrap; overflow: hidden; }
+#hy div.h { font-weight: bold; }
+/* home view (the first screen, and where the Home button goes): the room's air (the PC writes air.txt),
+   the rain radar at half size, today's events, the outside weather, and what is being tried now */
+#air { position: relative; height: 112px; border-bottom: 3px solid #000; }
+#air div.c { position: absolute; top: 0; width: 234px; height: 84px; }
+#air div.c i { display: block; font-style: normal; font-size: 20px; line-height: 24px; color: #444; }
+#air div.c b { display: block; font-size: 50px; line-height: 58px; white-space: nowrap; }
+#air div.c b small { font-size: 22px; font-weight: normal; margin-left: 4px; }
+#air div.c.bad b { text-decoration: underline; }
+#air p { position: absolute; left: 0; right: 0; top: 84px; height: 26px; line-height: 26px; margin: 0; font-size: 20px; white-space: nowrap; overflow: hidden; }
+#hm { position: relative; height: 306px; margin-top: 8px; }
+#hr { position: absolute; left: 0; top: 0; width: 355px; height: 272px; overflow: hidden; border: 2px solid #000; -webkit-box-sizing: border-box; box-sizing: border-box; }
+#hr img, #hr canvas, #hr div { position: absolute; }
+#hrdot { left: 168px; top: 126px; width: 12px; height: 12px; border-radius: 8px; background: #000; border: 2px solid #fff; }
+#hrmsg { left: 0; right: 0; top: 116px; text-align: center; font-size: 22px; line-height: 34px; }
+#hrmsg span { background: #fff; padding: 4px 8px; border: 2px solid #000; }
+#hrc { position: absolute; left: 0; top: 274px; width: 355px; height: 30px; line-height: 30px; font-size: 20px; white-space: nowrap; overflow: hidden; }
+#hc { position: absolute; left: 369px; right: 0; top: 0; height: 306px; overflow: hidden; }
+#hc div { height: 30px; line-height: 30px; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hc div.h { font-weight: bold; border-bottom: 2px solid #000; margin-bottom: 2px; }
+#hc div.past { color: #888; }
+#hc div.now { font-weight: bold; }
+#hc div.d2 { margin-top: 4px; font-weight: bold; border-bottom: 1px solid #000; }
+#hc em { display: inline-block; width: 74px; font-style: normal; }
+#hw { position: relative; height: 66px; margin-top: 8px; border-top: 2px solid #000; }
+#hw div { position: absolute; top: 4px; width: 87px; text-align: center; font-size: 20px; line-height: 28px; white-space: nowrap; }
+#hw div i { display: inline-block; width: 26px; height: 26px; line-height: 24px; font-size: 19px; font-style: normal; text-align: center;
+            margin-right: 4px; border: 1px solid #000; -webkit-box-sizing: border-box; box-sizing: border-box; vertical-align: top; }
+#hw div i.c { background: #bbb; }
+#hw div i.r { background: #000; color: #fff; }
+#hw div i.f { border-style: dashed; }
+#home #hy { margin-top: 8px; }
+#hrl, #hcl { display: block; }
+a#hrl:-webkit-any-link, a#hcl:-webkit-any-link { color: #000; text-decoration: none !important; }
 /* rain radar view */
 #rh { position: relative; height: 56px; }
 #rh a { position: absolute; top: 4px; width: 72px; height: 44px; line-height: 44px; text-align: center; font-size: 26px;
@@ -133,10 +170,12 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   var H9 = 9 * 3600000, DAY = 86400000, WD = "日月火水木金土";
   var DOW = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
   var HOL = window.HOLIDAYS || {};
-  var icsText = null, events = [], overrides = {}, st = {}, view = "day";
+  var icsText = null, events = [], overrides = {}, st = {}, view = "home";
+  var air = null, airText = "";  // air.txt (written by the PC from the room's sensors): at, co2, temp, hum
   var occ = [], occKey = "", lastMin = "", lastMain = "", lastHour = -1, loadedAt = new Date().getTime();
   var wx = {}, wxText = "";  // hourly weather: "2026-11-28T09" -> { t: degrees, c: WMO code, p: rain % }
   var ready = false;  // the first refresh() has finished; until then nothing is known about the schedule
+  var hy = [], hyText = "";  // hypo.txt (written by the PC): what is being tried now; empty = no strip
 
   function $(id) { return document.getElementById(id); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -389,7 +428,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     var today = dayStart(now), HOUR = 3600000, SPAN = 12, GUT = 154, W = 548, MINLEN = 30 * 60000;
     var items = dayItems(today, now), all = [], i, o, h, w, k, tag, y, t, e;
     for (i = 0; i < items.length; i++) { if (items[i].label == "終日") { all.push(esc(items[i].title)); } }
-    var H = 652 - (all.length ? 36 : 0), pph = H / SPAN;
+    var H = 652 - (all.length ? 36 : 0) - (hy.length ? 84 : 0), pph = H / SPAN;
     var h0 = Math.min(Math.max(new Date(now).getUTCHours() - 1, 0), 24 - SPAN), ws = today + h0 * HOUR, we = ws + SPAN * HOUR;
     function Y(t) { return Math.round((t - ws) / HOUR * pph); }
     var html = all.length ? '<div id="ad"><b>終日</b>' + all.join("　・　") + "</div>" : "";
@@ -436,7 +475,13 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     y = Y(now);
     html += '<div class="nl" style="top:' + (y - 1) + 'px"></div><div class="nd" style="top:' + (y - 6) + 'px"></div>';
     if (later) { html += '<div class="lt">▼ ' + (h0 + SPAN) + ":00 よりあと " + later + " 件</div>"; }
-    return html + "</div>";
+    html += "</div>";
+    if (hy.length) {
+      html += '<div id="hy">';
+      for (i = 0; i < hy.length && i < 3; i++) { html += '<div' + (i == 0 ? ' class="h"' : "") + ">" + esc(hy[i]) + "</div>"; }
+      html += "</div>";
+    }
+    return html;
   }
   function dayTitles(b) {  // the titles of one day: all-day events first, then by time
     var e = b + DAY, a = [], i, j, o, all, w;
@@ -576,7 +621,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     if (!rad) { return; }
     n = radNow();
     radQueue.push(rad.f[n]);
-    for (i = 0; i < rad.f.length; i++) { if (i != n) { radQueue.push(rad.f[i]); } }
+    if (view == "radar") { for (i = 0; i < rad.f.length; i++) { if (i != n) { radQueue.push(rad.f[i]); } } }
     radLoad();
   }
   function radLoad() {  // one frame at a time
@@ -601,6 +646,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
       if (set === radText && d && ok) {
         radPix[key] = d;
         if (view == "radar") { radMark(); if (rad.f[radFrame] && radDir(rad.f[radFrame]) == key) { radPaint(); } }
+        if (view == "home" && rad.f[radNow()] && radDir(rad.f[radNow()]) == key) { radFrame = radNow(); radPaint(); }
       }
       setTimeout(radLoad, 30);
     }
@@ -643,6 +689,83 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     } else { msg = radSt.err ? "※ " + esc(radSt.err) : "雨雲を読み込んでいます…"; }
     if (msg) { h += '<div id="rmsg"><span>' + msg + "</span></div>"; }
     return h + '</div><div id="rs">出典：気象庁（高解像度降水ナウキャスト）、国土地理院（地理院タイル）</div>';
+  }
+  // ------------------------------------------------------------ home
+  // The room's air (air.txt from the PC; not shown when older than 25 minutes), the rain radar of the
+  // present at half size (the same frames as the 雨雲 view), today's events (and tomorrow's when there
+  // is room), the next hours of the outside weather, and the strip of what is being tried now.
+  function airCell(left, label, val, unit, bad) {
+    return '<div class="c' + (bad ? " bad" : "") + '" style="left:' + left + 'px"><i>' + label + "</i><b>" + val + "<small>" + unit + "</small></b></div>";
+  }
+  function airView() {
+    var h = '<div id="air">', age, warn = [], a = air;
+    if (a && a.at) { age = new Date().getTime() / 1000 - (+a.at); }
+    if (!a || !a.at || age > 1500) {
+      return h + airCell(0, "部屋の CO2", "--", "ppm") + airCell(234, "室温", "--", "℃") + airCell(468, "湿度", "--", "%") +
+        "<p>部屋の空気：" + (a && a.at ? "PC からの値が古い（" + hm((+a.at) * 1000 + H9) + "）" : "PC から届いていません") + "</p></div>";
+    }
+    if (a.co2 !== "" && +a.co2 > 1000) { warn.push("CO2 が多い → 窓を5分開ける"); }
+    if (a.temp !== "" && +a.temp < 18) { warn.push("寒い（18℃ 未満）"); } else if (a.temp !== "" && +a.temp > 28) { warn.push("暑い（28℃ 超え）"); }
+    if (a.hum !== "" && +a.hum < 40) { warn.push("乾燥（40% 未満）"); } else if (a.hum !== "" && +a.hum > 70) { warn.push("湿気（70% 超え）"); }
+    h += airCell(0, "部屋の CO2", a.co2 === "" ? "--" : Math.round(+a.co2), "ppm", +a.co2 > 1000);
+    h += airCell(234, "室温", a.temp === "" ? "--" : (+a.temp).toFixed(1), "℃", a.temp !== "" && (+a.temp < 18 || +a.temp > 28));
+    h += airCell(468, "湿度", a.hum === "" ? "--" : Math.round(+a.hum), "%", a.hum !== "" && (+a.hum < 40 || +a.hum > 70));
+    return h + "<p>" + hm((+a.at) * 1000 + H9) + "　" + (warn.length ? "<b>" + warn.join("　") + "</b>" : "目安の内（CO2 1000 以下・18〜28℃・40〜70%）") + "</p></div>";
+  }
+  function homeCal(now) {
+    var today = dayStart(now), a = dayItems(today, now), b, h = '<div class="h">きょうの予定</div>', n = 1, MAX = 10, i, cls;
+    for (i = 0; i < a.length && n < MAX; i++, n++) {
+      cls = a[i].state == "past" ? "past" : (a[i].state == "now" ? "now" : "");
+      h += '<div class="' + cls + '"><em>' + esc(a[i].label) + "</em>" + esc(a[i].title) + "</div>";
+    }
+    if (!a.length) { h += "<div>予定なし</div>"; n++; }
+    if (i < a.length) { h += "<div>ほか " + (a.length - i) + " 件</div>"; return h; }
+    b = dayItems(today + DAY, now);
+    if (n < MAX - 1 && b.length) {
+      h += '<div class="d2">あす</div>'; n++;
+      for (i = 0; i < b.length && n < MAX; i++, n++) { h += "<div><em>" + esc(b[i].label) + "</em>" + esc(b[i].title) + "</div>"; }
+    }
+    return h;
+  }
+  function homeWx(now) {
+    var today = dayStart(now), hr = new Date(now).getUTCHours(), h = "", k, t, w, tag, n = 0;
+    for (k = 0; k < 16 && n < 8; k++) {
+      t = today + (hr + k) * 3600000;
+      w = wx[ymd(t) + "T" + pad(new Date(t).getUTCHours())]; tag = w ? wxTag(w.c) : null;
+      if (!tag) { continue; }
+      h += '<div style="left:' + (n * 88) + 'px">' + new Date(t).getUTCHours() + "時<br><i class=\"" + tag[0] + '">' + tag[1] + "</i>" +
+        (w.t == null ? "" : Math.round(w.t) + "°") + (w.p != null && w.p >= 30 ? " " + Math.round(w.p) + "%" : "") + "</div>";
+      n++;
+    }
+    return n ? '<div id="hw">' + h + "</div>" : "";
+  }
+  function homeView(now) {
+    var h = '<div id="home">' + airView() + '<div id="hm"><a id="hrl" href="#"><div id="hr">', x, y, msg = "", fr, age, i;
+    if (rad) {
+      var x0 = +rad.x0, y0 = +rad.y0, ox = +rad.ox, oy = +rad.oy;
+      for (y = 0; y < +rad.ny; y++) { for (x = 0; x < +rad.nx; x++) {
+        h += '<img src="radar/base' + rad.z + "/" + (x0 + x) + "_" + (y0 + y) + '.png" style="left:' + (Math.floor((x * 256 - ox) / 2) - 2) + "px;top:" + (Math.floor((y * 256 - oy) / 2) - 2) + 'px" width="128" height="128" alt="">';
+      } }
+      h += '<canvas id="rc" width="' + RW2 + '" height="' + RH2 + '" style="left:-2px;top:-2px"></canvas><div id="hrdot"></div>';
+      age = now - (Date.UTC(+rad.bt.substring(0, 4), rad.bt.substring(4, 6) - 1, +rad.bt.substring(6, 8), +rad.bt.substring(8, 10), +rad.bt.substring(10, 12)) + H9);
+      if (age > 30 * 60000) { msg = radSt.err ? "※ " + esc(radSt.err) : "雨雲を更新しています…"; }
+    } else { msg = radSt.err ? "※ " + esc(radSt.err) : "雨雲を読み込んでいます…"; }
+    if (msg) { h += '<div id="hrmsg"><span>' + msg + "</span></div>"; }
+    fr = rad ? rad.f[radNow()] : null;
+    h += '</div></a><div id="hrc">雨雲' + (fr ? "　" + vtLabel(fr) : "") + "　（さわると大きく）</div>";
+    h += '<a id="hcl" href="#"><div id="hc">' + (ready ? homeCal(now) : '<div class="h">きょうの予定</div><div>読み込んでいます…</div>') + "</div></a></div>";
+    h += homeWx(now);
+    if (hy.length) {
+      h += '<div id="hy">';
+      for (i = 0; i < hy.length && i < 3; i++) { h += '<div' + (i == 0 ? ' class="h"' : "") + ">" + esc(hy[i]) + "</div>"; }
+      h += "</div>";
+    }
+    return h + "</div>";
+  }
+  function homeBuilt() {  // #main was just rebuilt: the radar of the present, and the two taps
+    if ($("hrl")) { tap($("hrl"), function () { setView("radar"); }); }
+    if ($("hcl")) { tap($("hcl"), function () { setView("day"); }); }
+    if (rad) { radFrame = radNow(); radPaint(); }
   }
   function radPaint() {
     var c = $("rc"), fr = rad && rad.f[radFrame], d, cx;
@@ -712,23 +835,37 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   }
   function radTouch() {  // the view stays 5 minutes after the last tap; the agent is told it is open
     clearTimeout(radIdle);
-    radIdle = setTimeout(function () { if (view == "radar") { setView("day"); } }, 300000);
+    radIdle = setTimeout(function () { if (view == "radar") { setView("home"); } }, 300000);
     if (new Date().getTime() - radPing > 120000) { radPing = new Date().getTime(); send("radar", function () {}); }
   }
   function setView(v) {
     var was = view;
     view = v;
-    $("t1").innerHTML = v == "month" ? "予定" : "カレンダー";
-    $("t4").innerHTML = v == "radar" ? "予定" : "雨雲";
+    $("t1").innerHTML = v == "month" ? "ホーム" : "カレンダー";
+    $("t4").innerHTML = v == "radar" ? "ホーム" : "雨雲";
     radStop();
+    if (v == "home") { homePing(true); if (rad) { radFrame = radNow(); radFill(); } }
     if (v == "radar") {
       radPing = 0; radTouch();
       if (rad) { radFrame = radNow(); radFill(); }
       loadRadar(function () { lastMain = ""; render(true); });
     } else { clearTimeout(radIdle); }
     lastMain = ""; render(true);
-    if (was == "radar" || v == "radar") { flash(); }
+    if (was != v) { flash(); }
   }
+  // The radar of the home: the agent fetches the tiles only while it is told that the radar is wanted
+  // (each "radar" lasts 10 minutes), so the home tells it again every 9 minutes while it is shown.
+  var homePinged = 0;
+  function homePing(force) {
+    if (view != "home" || (!force && new Date().getTime() - homePinged < 540000)) { return; }
+    homePinged = new Date().getTime(); send("radar", function () {});
+  }
+  setInterval(function () {  // while the home is shown: the radar is kept fresh, and a new set is drawn
+    if (view != "home") { return; }
+    homePing(false);
+    var before = radText, st0 = radSt.at + radSt.err;
+    loadRadar(function () { if (radText != before || radSt.at + radSt.err != st0) { lastMain = ""; render(false); } });
+  }, 60000);
   setInterval(function () {  // while the radar is shown: pick up new sets
     if (view != "radar") { return; }
     var before = radText, st = radSt.at + radSt.err;
@@ -756,7 +893,8 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
       if (view == "month") { html = monthView(now); }
     } else { html = view == "month" ? monthView(now) : dayView(now); }
     if (view == "radar") { html = radarView(now); }
-    if (html != lastMain) { lastMain = html; $("main").innerHTML = html; if (view == "radar") { radBuilt(); } }
+    if (view == "home") { html = homeView(now); }
+    if (html != lastMain) { lastMain = html; $("main").innerHTML = html; if (view == "radar") { radBuilt(); } if (view == "home") { homeBuilt(); } }
     if (st.fetched) { foot.push((st.ok == "0" ? "※ 予定の取得エラー（" + hm(st.fetched * 1000 + H9) + " のデータ）" : "予定 " + hm(st.fetched * 1000 + H9) + " 更新")); }
     else if (st.ok == "0") { foot.push("※ 予定の取得エラー"); }
     if (st.checked && new Date().getTime() / 1000 - st.checked > 1500) { foot.push("※ 更新が止まっています"); }
@@ -785,8 +923,29 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
       if (ready) { render(false); }
     });
   }
+  function loadHypo() {
+    load("hypo.txt", function (text) {
+      var a = text.split("\n"), o = [], i;
+      if (text == hyText) { return; }
+      for (i = 0; i < a.length; i++) { if (a[i].replace(/\s+/g, "") !== "") { o.push(a[i].replace(/\s+$/, "")); } }
+      hyText = text; hy = o;
+      if (ready) { render(false); }
+    });
+  }
+  function loadAir() {
+    load("air.txt", function (text) {
+      var a;
+      if (!text || text == airText) { return; }
+      a = kv(text);
+      if (!a.at) { return; }
+      airText = text; air = { at: a.at, co2: a.co2 || "", temp: a.temp || "", hum: a.hum || "" };
+      if (view == "home") { render(false); }
+    });
+  }
   function refresh() {
     loadWeather();
+    loadHypo();
+    loadAir();
     load("status.txt", function (text) {
       var lines = text.split("\n"), i, e, s = {}, n, texts = [];
       for (i = 0; i < lines.length; i++) { e = lines[i].indexOf("="); if (e > 0) { s[lines[i].substring(0, e)] = lines[i].substring(e + 1).replace(/\s+$/, ""); } }
@@ -890,7 +1049,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   // comes when the Home icon is pressed while this page is already in front (nothing reloads then).
   function goHome() {
     if ($("shelf").style.display == "block") { closeShelf(); } else { flash(); }
-    if (view != "day") { setView("day"); }
+    if (view != "home") { setView("home"); }
   }
   function listen() {
     load(KC + "notify", function (t) {
@@ -899,8 +1058,8 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     });
   }
 
-  tap($("t1"), function () { setView(view == "month" ? "day" : "month"); });
-  tap($("t4"), function () { setView(view == "radar" ? "day" : "radar"); });
+  tap($("t1"), function () { setView(view == "month" ? "home" : "month"); });
+  tap($("t4"), function () { setView(view == "radar" ? "home" : "radar"); });
   tap($("t2"), openShelf);
   tap($("t3"), function () {
     $("foot").innerHTML = "設定を開いています…";
@@ -909,6 +1068,8 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
 
   render(true);
   refresh();
+  loadRadar(function () { lastMain = ""; render(false); });
+  homePing(true);
   setTimeout(listen, 1500);
   setInterval(function () { render(false); }, 5000);
   setInterval(refresh, 60000);
