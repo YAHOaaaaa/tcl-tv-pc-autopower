@@ -11,7 +11,7 @@
 # While running, the Home button shows the dashboard instead of the library (KR_HOME_DASH=0 turns it off),
 # the dashboard is the first screen after power-on (KR_BOOT_DASH=0 turns it off, see boot_default),
 # and every 10 minutes the PC's bookshelf is copied to documents/pc-books (KR_BOOKS=0 turns it off).
-AGENT_VER=23
+AGENT_VER=24
 DIR=/var/local/kremote
 TMP=/tmp/kremote
 # config: KR_URLS="http://<pc>:<port> ..." (tried in turn until one answers), KR_URL = the first one
@@ -361,6 +361,17 @@ write_guard() {
 D=/var/local/appreg.db
 K=/var/local/kremote
 N=$K/boot_try
+C=/var/local/mesquite/browser/config.xml
+# The browser without its zoom gestures (see no_zoom in agent.sh). The system renews $C at every
+# start, so it is done again each time, before the browser is up. Prints "new" when $C was changed.
+nozoom() {
+	grep -q '^KR_NO_ZOOM=0' $K/config 2>/dev/null && return 0
+	set -- $(md5sum $C 2>/dev/null)
+	[ "$1" = 70618c82b657b6978fae7563f78a0556 ] || return 0
+	cp -p $C $C.kdnew && sed 's/name="pinchzoom" value="yes"/name="pinchzoom" value="no"/; s/name="multi_tap" value="yes"/name="multi_tap" value="no"/' $C > $C.kdnew
+	set -- $(md5sum $C.kdnew 2>/dev/null)
+	if [ "$1" = 9ddfd26c54b1d29bb29f989a1a679734 ]; then mv -f $C.kdnew $C && echo new; else rm -f $C.kdnew; fi
+}
 cur() { sqlite3 $D "select handlerId from associations where interface='application' and contentId='none' and defaultAssoc='true';" 2>/dev/null; }
 stock() {
 	sqlite3 $D "begin; delete from associations where handlerId='com.lab126.browser' and interface='application' and contentId='none'; delete from properties where handlerId='com.lab126.browser' and name in ('defaultContext','maxExecTime','maxLoadTime','maxGoTime'); insert or replace into associations(handlerId,interface,contentId,defaultAssoc) values('com.lab126.booklet.home','application','none','true'); commit;" 2>/dev/null
@@ -368,6 +379,7 @@ stock() {
 	rm -f $N
 }
 if [ "$1" = stock ]; then stock "${2:-asked}"; exit 0; fi
+if [ "$1" = nozoom ]; then nozoom; exit 0; fi
 c=$(cur)
 s=no; [ -d /mnt/us/documents ] && s=yes
 echo "$(date -u '+%m-%d %H:%M:%S') default app $c, storage there: $s, starts not confirmed before this one: $(cat $N 2>/dev/null)" > $K/guard.last
@@ -377,6 +389,7 @@ if [ -d /mnt/us/documents ]; then
 	if [ -f /mnt/us/kdash/STOP ]; then stock "stop file"; exit 0; fi
 	if [ ! -f /mnt/us/kdash/index.html ]; then stock "no dashboard"; exit 0; fi
 fi
+nozoom > /dev/null
 n=$(cat $N 2>/dev/null)
 case "$n" in '' | *[!0-9]*) n=0 ;; esac
 if [ "$n" -ge 3 ]; then
@@ -469,6 +482,34 @@ boot_confirm() {
 		fi
 	done
 	log "boot screen: dashboard page not seen after this start"
+}
+# Zooming. The browser zooms the page on a double tap and on a pinch, also by accident when the
+# Kindle is picked up, and the dashboard is then cut off until it is loaded again. A page can neither
+# prevent that (viewport user-scalable=no and -lab126-no-zoom are ignored for content) nor notice it
+# (no event; innerWidth, devicePixelRatio and the scroll offsets stay as they are). Which gestures an
+# app gets is a list in its config.xml: "pinchzoom" and "multi_tap" are switched off in the browser's.
+# That file is a copy which the system renews from /opt/var/local at every start, so guard.sh does it
+# at every framework start, before the browser is up (nozoom there: only the exact file of firmware
+# 5.6.1.1, and the result must have the known checksum). The agent does it too, and a browser that
+# was already running, with the old list, is started again: it leaves when another app is in front.
+# KR_NO_ZOOM=0: the browser is left as it is (the zoom is back after the next restart of the Kindle).
+browser_pid() { pgrep -f 'mesquite -l com.lab126.browser'; }
+no_zoom() {
+	[ "${KR_NO_ZOOM:-1}" = 1 ] || return 0
+	write_guard
+	[ "$(/bin/sh "$DIR/guard.sh" nozoom)" = new ] || return 0
+	log "zoom: double tap and pinch switched off in the browser"
+	[ -n "$(browser_pid)" ] || return 0
+	front=$(lipc-get-prop -s com.lab126.appmgrd activeApp 2>/dev/null)
+	if [ "$front" = com.lab126.browser ]; then
+		lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.settings 2>/dev/null
+		sleep 3
+	fi
+	lipc-set-prop com.lab126.appmgrd stop app://com.lab126.browser 2>/dev/null
+	k=0
+	while [ "$k" -lt 10 ] && [ -n "$(browser_pid)" ]; do sleep 1; k=$((k + 1)); done
+	[ "$front" = com.lab126.browser ] && lipc-set-prop com.lab126.appmgrd start "app://com.lab126.browser?view=$(dash_url)" 2>/dev/null
+	log "zoom: the running browser was stopped (in front: $front, still there: $(browser_pid))"
 }
 # The front light. At the lowest setting (0) the Kindle still drives the LEDs at hardware level 1, a
 # faint glow. While the setting is 0, the driver is told 0 as well: really off. Any other setting
@@ -825,6 +866,8 @@ if us_mounted; then
 	else
 		boot_default on
 	fi
+	# No zoom by a double tap or a pinch while the dashboard is in use (see no_zoom).
+	if [ "${KR_HOME_DASH:-1}" = 1 ] && [ -f "$KD/index.html" ] && [ ! -f "$KD/STOP" ]; then no_zoom; fi
 else
 	log "USB drive mode: Home icon and first screen left as they are"
 fi
