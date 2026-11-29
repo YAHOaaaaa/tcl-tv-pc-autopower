@@ -5,7 +5,7 @@
 <!-- Standalone dashboard: runs in the Kindle's own browser from file:///mnt/us/kdash/index.html.
      The agent (agent.sh) fetches the iCal feeds into cal0.ics, cal1.ics ..., the hourly weather into
      weather.json, the rain radar tiles into radar/ (while that view is open), and writes status.txt; this page parses them (recurring events included) and draws
-     everything. No PC needed.
+     everything. No PC needed. The "ノート" tile shows note.html, a copy of a Notion page that a PC sends.
      Old WebKit: ES5 only. -->
 <style>
 html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: sans-serif; }
@@ -124,7 +124,7 @@ td p { margin: 1px 1px 0 1px; padding: 0 1px; background: #e2e2e2; white-space: 
 td p.mm { background: none; color: #444; text-align: right; }
 td p.w2 { white-space: normal; word-break: break-all; }
 #tiles { position: absolute; left: 28px; right: 28px; top: 776px; height: 78px; }
-.tile { position: absolute; top: 0; width: 162px; height: 72px; line-height: 72px; text-align: center; font-size: 28px;
+.tile { position: absolute; top: 0; width: 124px; height: 72px; line-height: 72px; text-align: center; font-size: 23px;
         font-weight: bold; border: 3px solid #000; border-radius: 14px; }
 .on { background: #000; color: #fff !important; }
 #foot { position: absolute; left: 28px; right: 28px; top: 860px; height: 36px; line-height: 36px; border-top: 2px solid #ccc;
@@ -151,6 +151,31 @@ a.row .ba { position: absolute; left: 128px; right: 16px; bottom: 7px; height: 2
 a.row:-webkit-any-link, a.nb:-webkit-any-link, a#sback:-webkit-any-link { color: #000; text-decoration: none !important; }
 a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
 .smsg { font-size: 28px; line-height: 46px; margin: 40px 28px; }
+/* the note (covers the whole page): note.html, which the PC keeps in step with a Notion page. Every
+   line is 34px high and every gap is a whole line, so a screen of 21 lines never cuts a line. */
+#note { position: absolute; left: 0; top: 0; width: 758px; height: 897px; background: #fff; display: none; }
+#ntop { position: relative; height: 66px; line-height: 66px; border-bottom: 3px solid #000; text-align: center; font-size: 32px; font-weight: bold; }
+#ntop em { position: absolute; right: 18px; top: 0; font-size: 20px; font-style: normal; font-weight: normal; color: #444; }
+#nback { position: absolute; left: 10px; top: 9px; height: 44px; line-height: 44px; padding: 0 14px; font-size: 24px;
+         font-weight: normal; border: 2px solid #000; border-radius: 8px; }
+#nbox { position: absolute; left: 28px; top: 78px; width: 702px; height: 714px; overflow: hidden; }
+#ntext { position: absolute; left: 0; top: 0; width: 702px; font-size: 24px; line-height: 34px; word-wrap: break-word; }
+#ntext p, #ntext h2, #ntext h3, #ntext div { margin: 0; padding: 0; font-size: 24px; line-height: 34px; font-weight: normal; }
+#ntext p, #ntext h2, #ntext div.ul, #ntext div.tb, #ntext div.cd { margin-bottom: 34px; }
+#ntext h2 { font-size: 28px; font-weight: bold; }
+#ntext h3 { font-weight: bold; }
+#ntext p.li, #ntext p.td { margin-bottom: 0; padding-left: 24px; }
+#ntext p.li { text-indent: -24px; }
+#ntext p.th { margin-bottom: 0; font-weight: bold; }
+#ntext p.co, #ntext div.cd { border-left: 6px solid #999; padding-left: 14px; }
+#ntext .g { color: #555; }
+#nnav { position: absolute; left: 0; right: 0; bottom: 0; height: 92px; border-top: 3px solid #000; }
+#nnav .nb { position: absolute; top: 12px; width: 230px; height: 62px; line-height: 62px; text-align: center; font-size: 30px;
+            border: 3px solid #000; border-radius: 12px; }
+#nprev { left: 14px; } #nnext { right: 14px; }
+#nnav .off { border-color: #bbb; color: #bbb; }
+#npg { position: absolute; left: 252px; right: 252px; top: 12px; line-height: 62px; text-align: center; font-size: 26px; white-space: nowrap; }
+a#nback:-webkit-any-link { color: #000; text-decoration: none !important; }
 </style>
 <script src="holidays.js"></script>
 </head><body>
@@ -158,12 +183,14 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
 <div id="main"></div>
 <div id="tiles">
 <a class="tile" id="t1" style="left:0" href="#">カレンダー</a>
-<a class="tile" id="t4" style="left:180px" href="#">雨雲</a>
-<a class="tile" id="t2" style="left:360px" href="#">本棚</a>
-<a class="tile" id="t3" style="left:540px" href="#">設定</a>
+<a class="tile" id="t4" style="left:144px" href="#">雨雲</a>
+<a class="tile" id="t5" style="left:288px" href="#">ノート</a>
+<a class="tile" id="t2" style="left:432px" href="#">本棚</a>
+<a class="tile" id="t3" style="left:576px" href="#">設定</a>
 </div>
 <div id="foot"></div>
 <div id="shelf"></div>
+<div id="note"></div>
 <div id="flash"></div>
 <script>
 (function () {
@@ -943,6 +970,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
     });
   }
   function refresh() {
+    if (noteOpen()) { loadNote(function (ch) { if (ch) { drawNote(); } }); }  // a newer note while it is being read
     loadWeather();
     loadHypo();
     loadAir();
@@ -1045,10 +1073,49 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   }
   function openShelf() { shelfPage = 0; loadBooks(function () { drawShelf(); $("shelf").style.display = "block"; touchIdle(); }); }
 
+  // ------------------------------------------------------- the note
+  // note.html is written by the PC, which keeps it in step with a Notion page (the Kindle's browser
+  // cannot open Notion itself): a first line  <!--kdash-note title=... edited=...-->  (values
+  // percent-encoded) and then plain blocks (see the styles of #ntext; the last one, id "nend", is a
+  // closing remark). Shown a screen at a time.
+  var noteText = "", notePage = 0, noteIdle = null, NH = 714, NL = 34;
+  function noteOpen() { return $("note").style.display == "block"; }
+  function closeNote() { clearTimeout(noteIdle); $("note").style.display = "none"; flash(); }
+  function noteTouch() { clearTimeout(noteIdle); noteIdle = setTimeout(closeNote, 900000); }  // it is a clock first
+  function noteMeta(k) {
+    var m = new RegExp("^<!--kdash-note[^>]* " + k + "=([^ >]*)").exec(noteText), v = "";
+    try { v = m ? decodeURIComponent(m[1]) : ""; } catch (e) {}
+    return v;
+  }
+  function noteNav() {
+    var pages = Math.max(Math.ceil(($("ntext").offsetHeight - NL) / NH), 1);  // the last block ends with an empty line
+    if (notePage >= pages) { notePage = pages - 1; }
+    $("ntext").style.top = (-notePage * NH) + "px";
+    $("nnav").innerHTML =
+      (notePage > 0 ? '<a class="nb" id="nprev" href="#">◀ 前へ</a>' : '<span class="nb off" id="nprev">◀ 前へ</span>') +
+      '<span id="npg">' + (notePage + 1) + " / " + pages + "</span>" +
+      (notePage < pages - 1 ? '<a class="nb" id="nnext" href="#">次へ ▶</a>' : '<span class="nb off" id="nnext">次へ ▶</span>');
+    if (notePage > 0) { tap($("nprev"), function () { notePage--; noteNav(); noteTouch(); }); }
+    if (notePage < pages - 1) { tap($("nnext"), function () { notePage++; noteNav(); noteTouch(); }); }
+  }
+  function drawNote() {
+    var ed = noteMeta("edited");
+    $("note").innerHTML = '<div id="ntop"><a id="nback" href="#">◀ 戻る</a>' + esc(noteMeta("title") || "ノート") +
+      (ed ? "<em>" + esc(ed) + " 更新</em>" : "") + '</div><div id="nbox"><div id="ntext">' +
+      (noteText || '<p>ノートがまだ届いていません。</p><p class="g">PC が Notion から取ってきて、ここに送ります。</p>') +
+      '</div></div><div id="nnav"></div>';
+    tap($("nback"), closeNote);
+    var end = $("nend"), hgt = $("ntext").offsetHeight - NL;  // the closing remark is left out when it alone would need one more screen
+    if (end && Math.ceil((hgt - end.offsetHeight - NL) / NH) < Math.ceil(hgt / NH)) { end.style.display = "none"; }
+    noteNav();
+  }
+  function loadNote(cb) { load("note.html", function (t) { var ch = t.indexOf("<!--kdash-note ") == 0 && t != noteText; if (ch) { noteText = t; } cb(ch); }); }
+  function openNote() { notePage = 0; loadNote(function () { $("note").style.display = "block"; drawNote(); noteTouch(); }); }
+
   // The agent talks back through a second pipe: this read stays open until the agent writes. "home"
   // comes when the Home icon is pressed while this page is already in front (nothing reloads then).
   function goHome() {
-    if ($("shelf").style.display == "block") { closeShelf(); } else { flash(); }
+    if ($("shelf").style.display == "block") { closeShelf(); } else if (noteOpen()) { closeNote(); } else { flash(); }
     if (view != "home") { setView("home"); }
   }
   function listen() {
@@ -1061,6 +1128,7 @@ a.on:-webkit-any-link, a.on .bt, a.on .ba { background: #000; color: #fff; }
   tap($("t1"), function () { setView(view == "month" ? "home" : "month"); });
   tap($("t4"), function () { setView(view == "radar" ? "home" : "radar"); });
   tap($("t2"), openShelf);
+  tap($("t5"), openNote);
   tap($("t3"), function () {
     $("foot").innerHTML = "設定を開いています…";
     send("settings", function (ok) { if (!ok) { $("foot").innerHTML = "※ 設定を開けませんでした"; } });
