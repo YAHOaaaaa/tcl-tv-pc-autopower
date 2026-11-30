@@ -1,0 +1,1193 @@
+{
+ "national_tfr_2018_2022": 1.33,
+ "n_units": 1880,
+ "n_parent_totals_dropped": 21,
+ "n_missing_join": 7,
+ "bands_all": {
+  "0–10km": {
+   "n": 64,
+   "pop_万人": 1237.244,
+   "tfr_単純平均": 1.232,
+   "tfr_人口加重": 1.208,
+   "tfr_中央値": 1.235,
+   "可住地人口密度_中央値": 12495.05,
+   "納税者1人当たり課税所得_万円_加重": 566.778,
+   "延べ面積_m2_中央値": 66.175
+  },
+  "10–20km": {
+   "n": 80,
+   "pop_万人": 1632.637,
+   "tfr_単純平均": 1.345,
+   "tfr_人口加重": 1.274,
+   "tfr_中央値": 1.35,
+   "可住地人口密度_中央値": 6319.011,
+   "納税者1人当たり課税所得_万円_加重": 455.498,
+   "延べ面積_m2_中央値": 83.13
+  },
+  "20–30km": {
+   "n": 103,
+   "pop_万人": 1172.52,
+   "tfr_単純平均": 1.324,
+   "tfr_人口加重": 1.299,
+   "tfr_中央値": 1.29,
+   "可住地人口密度_中央値": 4142.075,
+   "納税者1人当たり課税所得_万円_加重": 410.247,
+   "延べ面積_m2_中央値": 89.23
+  },
+  "30–50km": {
+   "n": 189,
+   "pop_万人": 1970.762,
+   "tfr_単純平均": 1.279,
+   "tfr_人口加重": 1.295,
+   "tfr_中央値": 1.28,
+   "可住地人口密度_中央値": 2052.987,
+   "納税者1人当たり課税所得_万円_加重": 380.785,
+   "延べ面積_m2_中央値": 99.52
+  },
+  "50–100km": {
+   "n": 272,
+   "pop_万人": 1400.004,
+   "tfr_単純平均": 1.362,
+   "tfr_人口加重": 1.38,
+   "tfr_中央値": 1.37,
+   "可住地人口密度_中央値": 567.192,
+   "納税者1人当たり課税所得_万円_加重": 354.29,
+   "延べ面積_m2_中央値": 112.645
+  },
+  "100–150km": {
+   "n": 204,
+   "pop_万人": 913.756,
+   "tfr_単純平均": 1.429,
+   "tfr_人口加重": 1.425,
+   "tfr_中央値": 1.435,
+   "可住地人口密度_中央値": 521.028,
+   "納税者1人当たり課税所得_万円_加重": 338.633,
+   "延べ面積_m2_中央値": 117.645
+  },
+  "150–200km": {
+   "n": 132,
+   "pop_万人": 626.294,
+   "tfr_単純平均": 1.436,
+   "tfr_人口加重": 1.461,
+   "tfr_中央値": 1.43,
+   "可住地人口密度_中央値": 343.333,
+   "納税者1人当たり課税所得_万円_加重": 338.26,
+   "延べ面積_m2_中央値": 125.98
+  },
+  "200–300km": {
+   "n": 173,
+   "pop_万人": 884.287,
+   "tfr_単純平均": 1.419,
+   "tfr_人口加重": 1.402,
+   "tfr_中央値": 1.4,
+   "可住地人口密度_中央値": 369.925,
+   "納税者1人当たり課税所得_万円_加重": 323.014,
+   "延べ面積_m2_中央値": 119.65
+  },
+  "300km以上": {
+   "n": 663,
+   "pop_万人": 2696.551,
+   "tfr_単純平均": 1.484,
+   "tfr_人口加重": 1.441,
+   "tfr_中央値": 1.44,
+   "可住地人口密度_中央値": 268.944,
+   "納税者1人当たり課税所得_万円_加重": 321.711,
+   "延べ面積_m2_中央値": 105.75
+  }
+ },
+ "bands_by_core": {
+  "東京": {
+   "0–10km": {
+    "n": 18,
+    "tfr_人口加重": 1.113,
+    "tfr_単純平均": 1.112
+   },
+   "10–20km": {
+    "n": 25,
+    "tfr_人口加重": 1.154,
+    "tfr_単純平均": 1.188
+   },
+   "20–30km": {
+    "n": 44,
+    "tfr_人口加重": 1.251,
+    "tfr_単純平均": 1.244
+   },
+   "30–50km": {
+    "n": 94,
+    "tfr_人口加重": 1.262,
+    "tfr_単純平均": 1.252
+   },
+   "50–100km": {
+    "n": 145,
+    "tfr_人口加重": 1.312,
+    "tfr_単純平均": 1.274
+   },
+   "100–150km": {
+    "n": 83,
+    "tfr_人口加重": 1.367,
+    "tfr_単純平均": 1.36
+   },
+   "150–200km": {
+    "n": 56,
+    "tfr_人口加重": 1.396,
+    "tfr_単純平均": 1.378
+   },
+   "200–300km": {
+    "n": 81,
+    "tfr_人口加重": 1.328,
+    "tfr_単純平均": 1.324
+   },
+   "300km以上": {
+    "n": 336,
+    "tfr_人口加重": 1.255,
+    "tfr_単純平均": 1.321
+   }
+  },
+  "大阪": {
+   "0–10km": {
+    "n": 27,
+    "tfr_人口加重": 1.27,
+    "tfr_単純平均": 1.207
+   },
+   "10–20km": {
+    "n": 30,
+    "tfr_人口加重": 1.377,
+    "tfr_単純平均": 1.366
+   },
+   "20–30km": {
+    "n": 37,
+    "tfr_人口加重": 1.315,
+    "tfr_単純平均": 1.324
+   },
+   "30–50km": {
+    "n": 58,
+    "tfr_人口加重": 1.292,
+    "tfr_単純平均": 1.246
+   },
+   "50–100km": {
+    "n": 70,
+    "tfr_人口加重": 1.48,
+    "tfr_単純平均": 1.447
+   },
+   "100–150km": {
+    "n": 71,
+    "tfr_人口加重": 1.461,
+    "tfr_単純平均": 1.477
+   },
+   "150–200km": {
+    "n": 46,
+    "tfr_人口加重": 1.545,
+    "tfr_単純平均": 1.5
+   },
+   "200–300km": {
+    "n": 81,
+    "tfr_人口加重": 1.463,
+    "tfr_単純平均": 1.507
+   },
+   "300km以上": {
+    "n": 327,
+    "tfr_人口加重": 1.568,
+    "tfr_単純平均": 1.652
+   }
+  },
+  "名古屋": {
+   "0–10km": {
+    "n": 19,
+    "tfr_人口加重": 1.354,
+    "tfr_単純平均": 1.381
+   },
+   "10–20km": {
+    "n": 25,
+    "tfr_人口加重": 1.473,
+    "tfr_単純平均": 1.478
+   },
+   "20–30km": {
+    "n": 22,
+    "tfr_人口加重": 1.487,
+    "tfr_単純平均": 1.486
+   },
+   "30–50km": {
+    "n": 37,
+    "tfr_人口加重": 1.439,
+    "tfr_単純平均": 1.402
+   },
+   "50–100km": {
+    "n": 57,
+    "tfr_人口加重": 1.475,
+    "tfr_単純平均": 1.481
+   },
+   "100–150km": {
+    "n": 50,
+    "tfr_人口加重": 1.461,
+    "tfr_単純平均": 1.473
+   },
+   "150–200km": {
+    "n": 30,
+    "tfr_人口加重": 1.439,
+    "tfr_単純平均": 1.446
+   },
+   "200–300km": {
+    "n": 11,
+    "tfr_人口加重": 1.446,
+    "tfr_単純平均": 1.475
+   }
+  }
+ },
+ "tokainaka_vs_others": {
+  "50–100km": {
+   "n": 272,
+   "mean_unweighted": 1.362,
+   "mean_weighted": 1.38
+  },
+  "0–50km": {
+   "n": 436,
+   "mean_unweighted": 1.295,
+   "mean_weighted": 1.272,
+   "diff_vs_50_100_unweighted": 0.067,
+   "p": 6.59e-07
+  },
+  "100–300km": {
+   "n": 509,
+   "mean_unweighted": 1.427,
+   "mean_weighted": 1.426,
+   "diff_vs_50_100_unweighted": -0.066,
+   "p": 5.89e-08
+  },
+  "300km以上": {
+   "n": 663,
+   "mean_unweighted": 1.484,
+   "mean_weighted": 1.441,
+   "diff_vs_50_100_unweighted": -0.123,
+   "p": 3.56e-18
+  }
+ },
+ "top100_by_band": {
+  "0–10km": 1,
+  "10–20km": 0,
+  "20–30km": 1,
+  "30–50km": 0,
+  "50–100km": 5,
+  "100–150km": 1,
+  "150–200km": 0,
+  "200–300km": 2,
+  "300km以上": 90
+ },
+ "bottom100_by_band": {
+  "0–10km": 20,
+  "10–20km": 8,
+  "20–30km": 8,
+  "30–50km": 26,
+  "50–100km": 21,
+  "100–150km": 2,
+  "150–200km": 1,
+  "200–300km": 1,
+  "300km以上": 13
+ },
+ "all_by_band": {
+  "0–10km": 64,
+  "10–20km": 80,
+  "20–30km": 103,
+  "30–50km": 189,
+  "50–100km": 272,
+  "100–150km": 204,
+  "150–200km": 132,
+  "200–300km": 173,
+  "300km以上": 663
+ },
+ "top10": [
+  {
+   "code": "46530",
+   "name": "徳之島町",
+   "tfr": 2.25,
+   "dist_nearest_km": 989.96
+  },
+  {
+   "code": "46531",
+   "name": "天城町",
+   "tfr": 2.24,
+   "dist_nearest_km": 989.62
+  },
+  {
+   "code": "47313",
+   "name": "宜野座村",
+   "tfr": 2.2,
+   "dist_nearest_km": 1162.65
+  },
+  {
+   "code": "47314",
+   "name": "金武町",
+   "tfr": 2.11,
+   "dist_nearest_km": 1167.86
+  },
+  {
+   "code": "46404",
+   "name": "長島町",
+   "tfr": 2.11,
+   "dist_nearest_km": 566.45
+  },
+  {
+   "code": "47350",
+   "name": "南風原町",
+   "tfr": 2.1,
+   "dist_nearest_km": 1203.26
+  },
+  {
+   "code": "47361",
+   "name": "久米島町",
+   "tfr": 2.07,
+   "dist_nearest_km": 1246.86
+  },
+  {
+   "code": "47214",
+   "name": "宮古島市",
+   "tfr": 2.06,
+   "dist_nearest_km": 1476.28
+  },
+  {
+   "code": "47362",
+   "name": "八重瀬町",
+   "tfr": 2.05,
+   "dist_nearest_km": 1206.78
+  },
+  {
+   "code": "47210",
+   "name": "糸満市",
+   "tfr": 2.02,
+   "dist_nearest_km": 1213.02
+  }
+ ],
+ "bottom10": [
+  {
+   "code": "14382",
+   "name": "箱根町",
+   "tfr": 0.92,
+   "dist_nearest_km": 77.88
+  },
+  {
+   "code": "13114",
+   "name": "中野区",
+   "tfr": 0.91,
+   "dist_nearest_km": 9.77
+  },
+  {
+   "code": "01101",
+   "name": "札幌市中央区",
+   "tfr": 0.91,
+   "dist_nearest_km": 831.01
+  },
+  {
+   "code": "13116",
+   "name": "豊島区",
+   "tfr": 0.89,
+   "dist_nearest_km": 6.76
+  },
+  {
+   "code": "40133",
+   "name": "福岡市中央区",
+   "tfr": 0.85,
+   "dist_nearest_km": 485.58
+  },
+  {
+   "code": "11326",
+   "name": "毛呂山町",
+   "tfr": 0.83,
+   "dist_nearest_km": 49.93
+  },
+  {
+   "code": "26106",
+   "name": "京都市下京区",
+   "tfr": 0.82,
+   "dist_nearest_km": 39.57
+  },
+  {
+   "code": "27111",
+   "name": "大阪市浪速区",
+   "tfr": 0.8,
+   "dist_nearest_km": 4.8
+  },
+  {
+   "code": "26102",
+   "name": "京都市上京区",
+   "tfr": 0.8,
+   "dist_nearest_km": 43.47
+  },
+  {
+   "code": "26105",
+   "name": "京都市東山区",
+   "tfr": 0.76,
+   "dist_nearest_km": 41.56
+  }
+ ],
+ "top10_in_50_100km": [
+  {
+   "code": "25208",
+   "name": "栗東市",
+   "tfr": 1.92,
+   "nearest_core": "大阪",
+   "dist_nearest_km": 57.95
+  },
+  {
+   "code": "18483",
+   "name": "おおい町",
+   "tfr": 1.91,
+   "nearest_core": "大阪",
+   "dist_nearest_km": 87.29
+  },
+  {
+   "code": "19424",
+   "name": "忍野村",
+   "tfr": 1.91,
+   "nearest_core": "東京",
+   "dist_nearest_km": 86.71
+  },
+  {
+   "code": "26201",
+   "name": "福知山市",
+   "tfr": 1.84,
+   "nearest_core": "大阪",
+   "dist_nearest_km": 74.15
+  },
+  {
+   "code": "18481",
+   "name": "高浜町",
+   "tfr": 1.83,
+   "nearest_core": "大阪",
+   "dist_nearest_km": 87.45
+  },
+  {
+   "code": "18204",
+   "name": "小浜市",
+   "tfr": 1.71,
+   "nearest_core": "大阪",
+   "dist_nearest_km": 91.09
+  },
+  {
+   "code": "26202",
+   "name": "舞鶴市",
+   "tfr": 1.71,
+   "nearest_core": "大阪",
+   "dist_nearest_km": 86.45
+  },
+  {
+   "code": "18501",
+   "name": "若狭町",
+   "tfr": 1.68,
+   "nearest_core": "名古屋",
+   "dist_nearest_km": 97.75
+  },
+  {
+   "code": "22342",
+   "name": "長泉町",
+   "tfr": 1.67,
+   "nearest_core": "東京",
+   "dist_nearest_km": 99.33
+  },
+  {
+   "code": "19425",
+   "name": "山中湖村",
+   "tfr": 1.66,
+   "nearest_core": "東京",
+   "dist_nearest_km": 87.34
+  }
+ ],
+ "municipal_correlations": {
+  "ln_density_habitable": {
+   "label": "可住地人口密度(対数)",
+   "n": 1880,
+   "r": -0.184,
+   "rho": -0.146,
+   "r_within_pref": -0.093
+  },
+  "ln_income_per_taxpayer": {
+   "label": "納税者1人当たり課税所得(対数)",
+   "n": 1880,
+   "r": -0.247,
+   "rho": -0.211,
+   "r_within_pref": 0.057
+  },
+  "floor_m2": {
+   "label": "1住宅当たり延べ面積",
+   "n": 1207,
+   "r": 0.186,
+   "rho": 0.188,
+   "r_within_pref": 0.126
+  },
+  "own_rate": {
+   "label": "持ち家率",
+   "n": 1207,
+   "r": 0.108,
+   "rho": 0.057,
+   "r_within_pref": 0.093
+  },
+  "did_share": {
+   "label": "人口集中地区人口比率",
+   "n": 963,
+   "r": -0.28,
+   "rho": -0.33,
+   "r_within_pref": -0.07
+  },
+  "ln_dist_nearest_km": {
+   "label": "三大都市中心からの距離(対数)",
+   "n": 1880,
+   "r": 0.368,
+   "rho": 0.316,
+   "r_within_pref": 0.119
+  }
+ },
+ "municipal_regressions": {
+  "(1) 密度のみ": {
+   "n": 1207,
+   "r2": 0.073,
+   "ln_density_habitable": {
+    "b": -0.0416,
+    "p": 6.27e-22
+   }
+  },
+  "(2) 密度+所得": {
+   "n": 1207,
+   "r2": 0.092,
+   "ln_density_habitable": {
+    "b": -0.0179,
+    "p": 0.0122
+   },
+   "ln_income_per_taxpayer": {
+    "b": -0.2339,
+    "p": 2.45e-05
+   }
+  },
+  "(3) 密度+所得+延べ面積": {
+   "n": 1207,
+   "r2": 0.094,
+   "ln_density_habitable": {
+    "b": -0.027,
+    "p": 0.00128
+   },
+   "ln_income_per_taxpayer": {
+    "b": -0.2423,
+    "p": 2.04e-05
+   },
+   "floor_m2": {
+    "b": -0.0006,
+    "p": 0.0783
+   }
+  },
+  "(4) (3)+都道府県固定効果": {
+   "n": 1207,
+   "r2": 0.552,
+   "ln_density_habitable": {
+    "b": -0.02,
+    "p": 0.0115
+   },
+   "ln_income_per_taxpayer": {
+    "b": 0.1006,
+    "p": 0.0187
+   },
+   "floor_m2": {
+    "b": 0.0006,
+    "p": 0.137
+   }
+  }
+ },
+ "band_dummies": {
+  "0–10km": {
+   "raw": -0.134,
+   "p_raw": 1.66e-06,
+   "adj": -0.106,
+   "p_adj": 0.00182
+  },
+  "10–20km": {
+   "raw": -0.022,
+   "p_raw": 0.337,
+   "adj": -0.004,
+   "p_adj": 0.871
+  },
+  "20–30km": {
+   "raw": -0.044,
+   "p_raw": 0.0437,
+   "adj": -0.031,
+   "p_adj": 0.218
+  },
+  "30–50km": {
+   "raw": -0.081,
+   "p_raw": 2.58e-06,
+   "adj": -0.074,
+   "p_adj": 8.64e-05
+  },
+  "100–150km": {
+   "raw": 0.055,
+   "p_raw": 0.00137,
+   "adj": 0.052,
+   "p_adj": 0.00257
+  },
+  "150–200km": {
+   "raw": 0.091,
+   "p_raw": 4.22e-07,
+   "adj": 0.083,
+   "p_adj": 9.49e-06
+  },
+  "200–300km": {
+   "raw": 0.047,
+   "p_raw": 0.00974,
+   "adj": 0.039,
+   "p_adj": 0.0357
+  },
+  "300km以上": {
+   "raw": 0.124,
+   "p_raw": 1.19e-12,
+   "adj": 0.123,
+   "p_adj": 3.46e-11
+  }
+ },
+ "prefecture_correlations": {
+  "ln_density_habitable": {
+   "label": "可住地人口密度(対数)",
+   "r": -0.297,
+   "p": 0.0426,
+   "rho": -0.192
+  },
+  "ln_income": {
+   "label": "納税者1人当たり課税所得(対数)",
+   "r": -0.527,
+   "p": 0.000139,
+   "rho": -0.424
+  },
+  "floor_m2": {
+   "label": "1住宅当たり延べ面積",
+   "r": 0.145,
+   "p": 0.33,
+   "rho": 0.168
+  },
+  "dist_km_popweighted": {
+   "label": "三大都市中心からの距離(人口加重)",
+   "r": 0.433,
+   "p": 0.00234,
+   "rho": 0.409
+  }
+ },
+ "prefecture_regression": {
+  "b_density": 0.133,
+  "p_density": 0.078,
+  "b_income": -1.508,
+  "p_income": 0.000793,
+  "r2": 0.406
+ },
+ "prefecture_table": [
+  {
+   "code": "47",
+   "name": "沖縄県",
+   "tfr": 1.8,
+   "rank": 1,
+   "density_habitable": 1303.16,
+   "income_per_taxpayer": 324.88,
+   "floor_m2": 74.92,
+   "dist_km_popweighted": 1217.58,
+   "resid": 0.22
+  },
+  {
+   "code": "45",
+   "name": "宮崎県",
+   "tfr": 1.65,
+   "rank": 2,
+   "density_habitable": 570.42,
+   "income_per_taxpayer": 314.45,
+   "floor_m2": 94.35,
+   "dist_km_popweighted": 486.87,
+   "resid": 0.13
+  },
+  {
+   "code": "46",
+   "name": "鹿児島県",
+   "tfr": 1.62,
+   "rank": 3,
+   "density_habitable": 483.15,
+   "income_per_taxpayer": 317.94,
+   "floor_m2": 88.49,
+   "dist_km_popweighted": 597.71,
+   "resid": 0.14
+  },
+  {
+   "code": "42",
+   "name": "長崎県",
+   "tfr": 1.61,
+   "rank": 4,
+   "density_habitable": 786.67,
+   "income_per_taxpayer": 321.26,
+   "floor_m2": 97.95,
+   "dist_km_popweighted": 558.77,
+   "resid": 0.08
+  },
+  {
+   "code": "43",
+   "name": "熊本県",
+   "tfr": 1.6,
+   "rank": 5,
+   "density_habitable": 632.87,
+   "income_per_taxpayer": 331.45,
+   "floor_m2": 98.72,
+   "dist_km_popweighted": 496.02,
+   "resid": 0.15
+  },
+  {
+   "code": "32",
+   "name": "島根県",
+   "tfr": 1.6,
+   "rank": 5,
+   "density_habitable": 528.27,
+   "income_per_taxpayer": 314.84,
+   "floor_m2": 122.41,
+   "dist_km_popweighted": 263.5,
+   "resid": 0.1
+  },
+  {
+   "code": "41",
+   "name": "佐賀県",
+   "tfr": 1.59,
+   "rank": 7,
+   "density_habitable": 608.03,
+   "income_per_taxpayer": 321.13,
+   "floor_m2": 113.23,
+   "dist_km_popweighted": 513.03,
+   "resid": 0.1
+  },
+  {
+   "code": "31",
+   "name": "鳥取県",
+   "tfr": 1.56,
+   "rank": 8,
+   "density_habitable": 612.03,
+   "income_per_taxpayer": 309.37,
+   "floor_m2": 120.36,
+   "dist_km_popweighted": 178.37,
+   "resid": 0.01
+  },
+  {
+   "code": "18",
+   "name": "福井県",
+   "tfr": 1.55,
+   "rank": 9,
+   "density_habitable": 711.82,
+   "income_per_taxpayer": 339.01,
+   "floor_m2": 136.71,
+   "dist_km_popweighted": 109.78,
+   "resid": 0.12
+  },
+  {
+   "code": "44",
+   "name": "大分県",
+   "tfr": 1.53,
+   "rank": 10,
+   "density_habitable": 626.08,
+   "income_per_taxpayer": 325.59,
+   "floor_m2": 96.86,
+   "dist_km_popweighted": 399.8,
+   "resid": 0.05
+  },
+  {
+   "code": "37",
+   "name": "香川県",
+   "tfr": 1.5,
+   "rank": 11,
+   "density_habitable": 945.49,
+   "income_per_taxpayer": 340.7,
+   "floor_m2": 108.96,
+   "dist_km_popweighted": 148.05,
+   "resid": 0.04
+  },
+  {
+   "code": "35",
+   "name": "山口県",
+   "tfr": 1.5,
+   "rank": 11,
+   "density_habitable": 782.26,
+   "income_per_taxpayer": 339.62,
+   "floor_m2": 101.68,
+   "dist_km_popweighted": 373.48,
+   "resid": 0.06
+  },
+  {
+   "code": "25",
+   "name": "滋賀県",
+   "tfr": 1.49,
+   "rank": 13,
+   "density_habitable": 1087.76,
+   "income_per_taxpayer": 370.07,
+   "floor_m2": 113.04,
+   "dist_km_popweighted": 58.3,
+   "resid": 0.13
+  },
+  {
+   "code": "20",
+   "name": "長野県",
+   "tfr": 1.47,
+   "rank": 14,
+   "density_habitable": 630.36,
+   "income_per_taxpayer": 341.97,
+   "floor_m2": 119.48,
+   "dist_km_popweighted": 150.38,
+   "resid": 0.07
+  },
+  {
+   "code": "19",
+   "name": "山梨県",
+   "tfr": 1.46,
+   "rank": 15,
+   "density_habitable": 849.86,
+   "income_per_taxpayer": 350.64,
+   "floor_m2": 109.27,
+   "dist_km_popweighted": 104.54,
+   "resid": 0.06
+  },
+  {
+   "code": "36",
+   "name": "徳島県",
+   "tfr": 1.46,
+   "rank": 15,
+   "density_habitable": 708.03,
+   "income_per_taxpayer": 344.03,
+   "floor_m2": 110.25,
+   "dist_km_popweighted": 119.04,
+   "resid": 0.05
+  },
+  {
+   "code": "34",
+   "name": "広島県",
+   "tfr": 1.46,
+   "rank": 15,
+   "density_habitable": 1218.72,
+   "income_per_taxpayer": 363.4,
+   "floor_m2": 93.15,
+   "dist_km_popweighted": 255.96,
+   "resid": 0.06
+  },
+  {
+   "code": "33",
+   "name": "岡山県",
+   "tfr": 1.46,
+   "rank": 15,
+   "density_habitable": 847.45,
+   "income_per_taxpayer": 347.76,
+   "floor_m2": 104.34,
+   "dist_km_popweighted": 151.1,
+   "resid": 0.04
+  },
+  {
+   "code": "16",
+   "name": "富山県",
+   "tfr": 1.45,
+   "rank": 19,
+   "density_habitable": 561.72,
+   "income_per_taxpayer": 333.82,
+   "floor_m2": 140.01,
+   "dist_km_popweighted": 175.42,
+   "resid": 0.03
+  },
+  {
+   "code": "23",
+   "name": "愛知県",
+   "tfr": 1.44,
+   "rank": 20,
+   "density_habitable": 2517.58,
+   "income_per_taxpayer": 410.76,
+   "floor_m2": 94.49,
+   "dist_km_popweighted": 21.09,
+   "resid": 0.13
+  },
+  {
+   "code": "39",
+   "name": "高知県",
+   "tfr": 1.44,
+   "rank": 20,
+   "density_habitable": 596.17,
+   "income_per_taxpayer": 315.61,
+   "floor_m2": 96.12,
+   "dist_km_popweighted": 232.41,
+   "resid": -0.08
+  },
+  {
+   "code": "24",
+   "name": "三重県",
+   "tfr": 1.44,
+   "rank": 20,
+   "density_habitable": 857.62,
+   "income_per_taxpayer": 358.32,
+   "floor_m2": 110.44,
+   "dist_km_popweighted": 53.91,
+   "resid": 0.07
+  },
+  {
+   "code": "17",
+   "name": "石川県",
+   "tfr": 1.44,
+   "rank": 20,
+   "density_habitable": 812.07,
+   "income_per_taxpayer": 344.88,
+   "floor_m2": 121.6,
+   "dist_km_popweighted": 163.17,
+   "resid": 0.02
+  },
+  {
+   "code": "38",
+   "name": "愛媛県",
+   "tfr": 1.43,
+   "rank": 24,
+   "density_habitable": 801.36,
+   "income_per_taxpayer": 336.04,
+   "floor_m2": 100.11,
+   "dist_km_popweighted": 261.19,
+   "resid": -0.03
+  },
+  {
+   "code": "21",
+   "name": "岐阜県",
+   "tfr": 1.43,
+   "rank": 24,
+   "density_habitable": 895.1,
+   "income_per_taxpayer": 351.84,
+   "floor_m2": 120.25,
+   "dist_km_popweighted": 39.72,
+   "resid": 0.02
+  },
+  {
+   "code": "30",
+   "name": "和歌山県",
+   "tfr": 1.42,
+   "rank": 26,
+   "density_habitable": 821.27,
+   "income_per_taxpayer": 340.54,
+   "floor_m2": 107.0,
+   "dist_km_popweighted": 72.57,
+   "resid": -0.02
+  },
+  {
+   "code": "40",
+   "name": "福岡県",
+   "tfr": 1.4,
+   "rank": 27,
+   "density_habitable": 1857.54,
+   "income_per_taxpayer": 363.77,
+   "floor_m2": 83.46,
+   "dist_km_popweighted": 470.29,
+   "resid": -0.05
+  },
+  {
+   "code": "22",
+   "name": "静岡県",
+   "tfr": 1.39,
+   "rank": 28,
+   "density_habitable": 1309.56,
+   "income_per_taxpayer": 359.77,
+   "floor_m2": 103.26,
+   "dist_km_popweighted": 117.51,
+   "resid": -0.03
+  },
+  {
+   "code": "28",
+   "name": "兵庫県",
+   "tfr": 1.38,
+   "rank": 29,
+   "density_habitable": 1973.4,
+   "income_per_taxpayer": 403.48,
+   "floor_m2": 92.27,
+   "dist_km_popweighted": 41.73,
+   "resid": 0.08
+  },
+  {
+   "code": "10",
+   "name": "群馬県",
+   "tfr": 1.38,
+   "rank": 29,
+   "density_habitable": 854.6,
+   "income_per_taxpayer": 349.12,
+   "floor_m2": 107.89,
+   "dist_km_popweighted": 94.41,
+   "resid": -0.03
+  },
+  {
+   "code": "07",
+   "name": "福島県",
+   "tfr": 1.37,
+   "rank": 31,
+   "density_habitable": 433.27,
+   "income_per_taxpayer": 328.59,
+   "floor_m2": 113.33,
+   "dist_km_popweighted": 205.37,
+   "resid": -0.04
+  },
+  {
+   "code": "06",
+   "name": "山形県",
+   "tfr": 1.36,
+   "rank": 32,
+   "density_habitable": 371.71,
+   "income_per_taxpayer": 310.35,
+   "floor_m2": 134.44,
+   "dist_km_popweighted": 306.91,
+   "resid": -0.12
+  },
+  {
+   "code": "08",
+   "name": "茨城県",
+   "tfr": 1.34,
+   "rank": 33,
+   "density_habitable": 737.09,
+   "income_per_taxpayer": 357.19,
+   "floor_m2": 105.11,
+   "dist_km_popweighted": 76.97,
+   "resid": -0.02
+  },
+  {
+   "code": "09",
+   "name": "栃木県",
+   "tfr": 1.34,
+   "rank": 33,
+   "density_habitable": 643.3,
+   "income_per_taxpayer": 352.47,
+   "floor_m2": 106.04,
+   "dist_km_popweighted": 95.97,
+   "resid": -0.02
+  },
+  {
+   "code": "15",
+   "name": "新潟県",
+   "tfr": 1.34,
+   "rank": 33,
+   "density_habitable": 483.81,
+   "income_per_taxpayer": 318.1,
+   "floor_m2": 130.13,
+   "dist_km_popweighted": 234.31,
+   "resid": -0.14
+  },
+  {
+   "code": "02",
+   "name": "青森県",
+   "tfr": 1.33,
+   "rank": 36,
+   "density_habitable": 380.6,
+   "income_per_taxpayer": 304.86,
+   "floor_m2": 120.65,
+   "dist_km_popweighted": 569.24,
+   "resid": -0.18
+  },
+  {
+   "code": "03",
+   "name": "岩手県",
+   "tfr": 1.32,
+   "rank": 37,
+   "density_habitable": 322.69,
+   "income_per_taxpayer": 308.74,
+   "floor_m2": 118.54,
+   "dist_km_popweighted": 446.36,
+   "resid": -0.15
+  },
+  {
+   "code": "29",
+   "name": "奈良県",
+   "tfr": 1.3,
+   "rank": 38,
+   "density_habitable": 1551.1,
+   "income_per_taxpayer": 384.93,
+   "floor_m2": 109.72,
+   "dist_km_popweighted": 29.9,
+   "resid": -0.04
+  },
+  {
+   "code": "27",
+   "name": "大阪府",
+   "tfr": 1.29,
+   "rank": 39,
+   "density_habitable": 6624.6,
+   "income_per_taxpayer": 393.04,
+   "floor_m2": 75.53,
+   "dist_km_popweighted": 13.59,
+   "resid": -0.22
+  },
+  {
+   "code": "11",
+   "name": "埼玉県",
+   "tfr": 1.26,
+   "rank": 40,
+   "density_habitable": 2821.56,
+   "income_per_taxpayer": 389.13,
+   "floor_m2": 86.57,
+   "dist_km_popweighted": 33.64,
+   "resid": -0.15
+  },
+  {
+   "code": "14",
+   "name": "神奈川県",
+   "tfr": 1.26,
+   "rank": 40,
+   "density_habitable": 6265.66,
+   "income_per_taxpayer": 437.14,
+   "floor_m2": 76.51,
+   "dist_km_popweighted": 35.31,
+   "resid": -0.08
+  },
+  {
+   "code": "12",
+   "name": "千葉県",
+   "tfr": 1.25,
+   "rank": 42,
+   "density_habitable": 1778.92,
+   "income_per_taxpayer": 408.66,
+   "floor_m2": 88.02,
+   "dist_km_popweighted": 33.0,
+   "resid": -0.02
+  },
+  {
+   "code": "26",
+   "name": "京都府",
+   "tfr": 1.25,
+   "rank": 42,
+   "density_habitable": 2189.83,
+   "income_per_taxpayer": 394.42,
+   "floor_m2": 85.2,
+   "dist_km_popweighted": 42.71,
+   "resid": -0.1
+  },
+  {
+   "code": "05",
+   "name": "秋田県",
+   "tfr": 1.23,
+   "rank": 44,
+   "density_habitable": 296.76,
+   "income_per_taxpayer": 304.42,
+   "floor_m2": 132.33,
+   "dist_km_popweighted": 450.76,
+   "resid": -0.25
+  },
+  {
+   "code": "01",
+   "name": "北海道",
+   "tfr": 1.21,
+   "rank": 45,
+   "density_habitable": 230.25,
+   "income_per_taxpayer": 344.65,
+   "floor_m2": 91.71,
+   "dist_km_popweighted": 845.39,
+   "resid": -0.05
+  },
+  {
+   "code": "04",
+   "name": "宮城県",
+   "tfr": 1.19,
+   "rank": 46,
+   "density_habitable": 722.53,
+   "income_per_taxpayer": 349.95,
+   "floor_m2": 96.82,
+   "dist_km_popweighted": 313.5,
+   "resid": -0.2
+  },
+  {
+   "code": "13",
+   "name": "東京都",
+   "tfr": 1.11,
+   "rank": 47,
+   "density_habitable": 9832.5,
+   "income_per_taxpayer": 542.02,
+   "floor_m2": 64.02,
+   "dist_km_popweighted": 15.95,
+   "resid": 0.04
+  }
+ ]
+}
