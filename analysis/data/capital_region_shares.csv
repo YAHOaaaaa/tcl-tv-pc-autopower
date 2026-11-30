@@ -1,0 +1,4 @@
+region,region_ja,pop_share_pct,gdp_share_pct,pop_basis,gdp_basis,source
+bangkok_vicinities,バンコク首都圏（バンコク+周辺5県）,25.0,47.7,NESDC地域勘定の人口 2023年（国勢調査2025年速報では21.7%）,NESDC 県内総生産 2023年暫定値,NESDC Gross Regional and Provincial Product / NSO Statistical Yearbook 2025
+tokyo_1to3ken,東京圏（1都3県）,30.1,33.8,2025年国勢調査,2022年度 県民経済計算（全県計比。対国内総生産では35.6%）,総務省統計局 / 内閣府 県民経済計算
+seoul_capital_area,ソウル首都圏（ソウル+仁川+京畿）,50.0,52.9,2020年住民登録人口,地域内総生産（韓国統計庁・2020年代前半）,Statistics Korea（報道経由）

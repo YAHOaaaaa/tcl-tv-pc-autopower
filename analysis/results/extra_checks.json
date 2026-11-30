@@ -1,0 +1,349 @@
+{
+ "concentration": {
+  "largest_city_pct_total": {
+   "n": 145,
+   "r": -0.242,
+   "b": 0.0064,
+   "p": 0.109
+  },
+  "agglo_1m_pct": {
+   "n": 116,
+   "r": -0.375,
+   "b": 0.0032,
+   "p": 0.448
+  },
+  "urban_pct": {
+   "n": 152,
+   "r": -0.571,
+   "b": 0.0036,
+   "p": 0.35
+  }
+ },
+ "todd": {
+  "権威主義家族（直系家族）": {
+   "n": 11,
+   "tfr_mean": 1.46,
+   "resid_mean": 0.41,
+   "resid_median": 0.36,
+   "gdp_median": 63042,
+   "countries": {
+    "aut": {
+     "tfr": 1.32,
+     "resid": 0.22
+    },
+    "bel": {
+     "tfr": 1.47,
+     "resid": 0.53
+    },
+    "che": {
+     "tfr": 1.33,
+     "resid": 0.59
+    },
+    "cze": {
+     "tfr": 1.46,
+     "resid": 0.12
+    },
+    "deu": {
+     "tfr": 1.39,
+     "resid": 0.38
+    },
+    "irl": {
+     "tfr": 1.5,
+     "resid": 0.89
+    },
+    "isr": {
+     "tfr": 2.85,
+     "resid": 1.68
+    },
+    "jpn": {
+     "tfr": 1.2,
+     "resid": -0.01
+    },
+    "kor": {
+     "tfr": 0.72,
+     "resid": -0.31
+    },
+    "nor": {
+     "tfr": 1.4,
+     "resid": 0.36
+    },
+    "swe": {
+     "tfr": 1.45,
+     "resid": 0.11
+    }
+   }
+  },
+  "絶対核家族": {
+   "n": 7,
+   "tfr_mean": 1.49,
+   "resid_mean": 0.21,
+   "resid_median": 0.43,
+   "gdp_median": 60685,
+   "countries": {
+    "aus": {
+     "tfr": 1.5,
+     "resid": -0.16
+    },
+    "can": {
+     "tfr": 1.27,
+     "resid": -0.38
+    },
+    "dnk": {
+     "tfr": 1.5,
+     "resid": 0.5
+    },
+    "gbr": {
+     "tfr": 1.56,
+     "resid": 0.43
+    },
+    "nld": {
+     "tfr": 1.43,
+     "resid": 0.63
+    },
+    "nzl": {
+     "tfr": 1.57,
+     "resid": -0.01
+    },
+    "usa": {
+     "tfr": 1.62,
+     "resid": 0.49
+    }
+   }
+  },
+  "平等主義核家族": {
+   "n": 13,
+   "tfr_mean": 1.48,
+   "resid_mean": -0.34,
+   "resid_median": -0.28,
+   "gdp_median": 36701,
+   "countries": {
+    "arg": {
+     "tfr": 1.5,
+     "resid": -0.65
+    },
+    "bra": {
+     "tfr": 1.62,
+     "resid": -0.79
+    },
+    "chl": {
+     "tfr": 1.17,
+     "resid": -0.84
+    },
+    "col": {
+     "tfr": 1.65,
+     "resid": -0.71
+    },
+    "esp": {
+     "tfr": 1.12,
+     "resid": -0.28
+    },
+    "fra": {
+     "tfr": 1.66,
+     "resid": 0.43
+    },
+    "grc": {
+     "tfr": 1.26,
+     "resid": -0.39
+    },
+    "ita": {
+     "tfr": 1.21,
+     "resid": 0.02
+    },
+    "mex": {
+     "tfr": 1.91,
+     "resid": -0.24
+    },
+    "per": {
+     "tfr": 1.98,
+     "resid": -0.62
+    },
+    "pol": {
+     "tfr": 1.2,
+     "resid": -0.24
+    },
+    "prt": {
+     "tfr": 1.45,
+     "resid": -0.03
+    },
+    "rou": {
+     "tfr": 1.54,
+     "resid": -0.03
+    }
+   }
+  },
+  "外婚制共同体家族": {
+   "n": 10,
+   "tfr_mean": 1.61,
+   "resid_mean": -0.35,
+   "resid_median": -0.29,
+   "gdp_median": 29404,
+   "countries": {
+    "alb": {
+     "tfr": 1.35,
+     "resid": -0.82
+    },
+    "bgr": {
+     "tfr": 1.81,
+     "resid": 0.02
+    },
+    "chn": {
+     "tfr": 1.0,
+     "resid": -1.0
+    },
+    "fin": {
+     "tfr": 1.26,
+     "resid": -0.22
+    },
+    "hun": {
+     "tfr": 1.55,
+     "resid": 0.02
+    },
+    "mng": {
+     "tfr": 2.7,
+     "resid": -0.2
+    },
+    "rus": {
+     "tfr": 1.41,
+     "resid": -0.49
+    },
+    "srb": {
+     "tfr": 1.62,
+     "resid": -0.36
+    },
+    "svk": {
+     "tfr": 1.49,
+     "resid": -0.05
+    },
+    "vnm": {
+     "tfr": 1.91,
+     "resid": -0.44
+    }
+   }
+  },
+  "内婚制共同体家族": {
+   "n": 16,
+   "tfr_mean": 2.68,
+   "resid_mean": -0.01,
+   "resid_median": 0.01,
+   "gdp_median": 12927,
+   "countries": {
+    "afg": {
+     "tfr": 4.84,
+     "resid": 0.53
+    },
+    "aze": {
+     "tfr": 1.55,
+     "resid": -0.53
+    },
+    "dza": {
+     "tfr": 2.77,
+     "resid": 0.11
+    },
+    "egy": {
+     "tfr": 2.75,
+     "resid": 0.44
+    },
+    "irn": {
+     "tfr": 1.7,
+     "resid": -0.7
+    },
+    "irq": {
+     "tfr": 3.25,
+     "resid": 0.71
+    },
+    "jor": {
+     "tfr": 2.64,
+     "resid": -0.09
+    },
+    "mar": {
+     "tfr": 2.23,
+     "resid": -0.69
+    },
+    "pak": {
+     "tfr": 3.6,
+     "resid": 0.43
+    },
+    "sau": {
+     "tfr": 2.28,
+     "resid": 0.9
+    },
+    "syr": {
+     "tfr": 2.71,
+     "resid": -0.75
+    },
+    "tjk": {
+     "tfr": 3.07,
+     "resid": -0.49
+    },
+    "tkm": {
+     "tfr": 2.69,
+     "resid": 0.14
+    },
+    "tun": {
+     "tfr": 1.83,
+     "resid": -0.78
+    },
+    "tur": {
+     "tfr": 1.51,
+     "resid": -0.14
+    },
+    "uzb": {
+     "tfr": 3.5,
+     "resid": 0.72
+    }
+   }
+  },
+  "アノミー家族": {
+   "n": 9,
+   "tfr_mean": 2.21,
+   "resid_mean": -0.61,
+   "resid_median": -0.58,
+   "gdp_median": 9899,
+   "countries": {
+    "idn": {
+     "tfr": 2.13,
+     "resid": -0.31
+    },
+    "khm": {
+     "tfr": 2.58,
+     "resid": -0.58
+    },
+    "lao": {
+     "tfr": 2.42,
+     "resid": -0.69
+    },
+    "lka": {
+     "tfr": 1.97,
+     "resid": -0.39
+    },
+    "mdg": {
+     "tfr": 3.97,
+     "resid": -0.54
+    },
+    "mmr": {
+     "tfr": 2.12,
+     "resid": -1.26
+    },
+    "mys": {
+     "tfr": 1.55,
+     "resid": -0.16
+    },
+    "phl": {
+     "tfr": 1.92,
+     "resid": -0.69
+    },
+    "tha": {
+     "tfr": 1.21,
+     "resid": -0.85
+    }
+   }
+  }
+ },
+ "stem_vs_other_rich_tfr": {
+  "stem_mean": 1.46,
+  "other_rich_mean": 1.53,
+  "n_stem": 11,
+  "n_other": 39,
+  "p": 0.706
+ }
+}
